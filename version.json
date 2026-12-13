@@ -1,8 +1,8 @@
 {
- "version": "0.4",
+ "version": "0.5",
  "files": {
-  "selekcja.py": "c8b4d63a1ab6612f028a47b6727a360af0c56f3e79ca240dac4a47fb0914b306",
-  "selekcja.html": "34e88143a3c04a81c95e7398376dfc1bffef660e56d27980716120622760bb4d"
+  "selekcja.py": "826aff936db9be29827a24d23f7ac9045ba575b6db678f53171042edbffa124c",
+  "selekcja.html": "80a4c6e56e08dae2054e5e892d885f357dd847dd9815bff243a97d6045a09b7d"
  },
- "notes": "Nazwa „Lenslie Selekcja” w menu zamiast „python”.\nPrzycisk „← Folder wyżej” w wyborze folderu."
+ "notes": "Przycisk „← Powrót” w wyborze folderu.\nNazwa „Lenslie Selekcja” w menu.\nSzybsze wykrywanie nowych wersji."
 }

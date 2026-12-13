@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.4"
+VERSION = "0.5"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,7 +48,15 @@ def update_check():
     Bez internetu albo przy jakimkolwiek błędzie program po prostu startuje na obecnej wersji."""
     import urllib.request
     try:
-        get = lambda name: urllib.request.urlopen(urllib.request.Request(REPO_RAW + name + f"?t={int(time.time())}", headers={"Cache-Control": "no-cache"}), timeout=5).read()
+        def get(name):
+            # najpierw API GitHuba (zawsze aktualne), a gdy niedostępne – zwykły adres raw (może być opóźniony o kilka minut)
+            if not os.environ.get("LS_REPO"):
+                try:
+                    u = "https://api.github.com/repos/mediawojtczak-coder/lenslie-selekcja/contents/" + name.replace(" ", "%20") + "?ref=main"
+                    return urllib.request.urlopen(urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "LenslieSelekcja"}), timeout=6).read()
+                except Exception:
+                    pass
+            return urllib.request.urlopen(urllib.request.Request(REPO_RAW + name + f"?t={int(time.time())}", headers={"Cache-Control": "no-cache"}), timeout=6).read()
         info = json.loads(get("version.json"))
         if _v(info["version"]) <= _v(VERSION): return False
         new = {}
