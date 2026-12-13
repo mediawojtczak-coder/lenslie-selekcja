@@ -1,8 +1,8 @@
 {
- "version": "0.6",
+ "version": "0.7",
  "files": {
-  "selekcja.py": "f4527b84a1f6c55256d0c6c42c2d7185ac433d59f81bf9afca0d89215b5322da",
-  "selekcja.html": "622953b5028a8bb30c62074f58203bf127c72f6de76d26b5f53869610d7ce725"
+  "selekcja.py": "6904a4a2d056ce575719b4cf420e3b306539f2f67ce59b5f19add14bb808a068",
+  "selekcja.html": "06440ea84bc9d290eb05f8bce45a1bc21a5e0832a54aee730815a0b7e8d2560a"
  },
- "notes": "Eksport możliwy także wtedy, gdy nie wszystkie zdjęcia zostały obejrzane (przycisk „Eksportuj mimo to”)."
+ "notes": "Eksport także na Biurko tego Maca (nowa pozycja na liście dysków)."
 }

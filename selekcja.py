@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.6"
+VERSION = "0.7"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -368,7 +368,11 @@ EXPORT = {"running": False}
 def disks():
     out = []
     roots = ["/Volumes/" + d for d in sorted(os.listdir("/Volumes"))] if os.path.isdir("/Volumes") else []
-    if not roots: roots = [os.path.expanduser("~")]
+    desk = os.path.expanduser("~/Desktop")
+    if os.path.isdir(desk):   # dysk tego Maca (folder na Biurku)
+        try: u = shutil.disk_usage(desk); out.append({"path": desk, "name": "Biurko (ten Mac)", "free": u.free, "total": u.total})
+        except Exception: pass
+    if not roots and not out: roots = [os.path.expanduser("~")]
     for r in roots:
         try:
             if not os.path.isdir(r) or os.path.islink(r): continue

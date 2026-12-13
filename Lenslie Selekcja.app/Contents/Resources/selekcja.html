@@ -178,7 +178,7 @@ $('#bDone').onclick=()=>{const un=P.map((p,k)=>k).filter(k=>!P[k].seen);
  exportDlg();};
 async function exportDlg(){const n=P.filter(p=>p.pick).length;
  if(!n){toast('Nie wybrano żadnego zdjęcia');return;}
- const ds=await api('/api/disks');const src=S.folder.split('/');const def=(src[1]==='Volumes'?'/Volumes/'+src[2]:ds[0]?.path)||'';
+ const ds=await api('/api/disks');const src=S.folder.split('/');const def=(src[1]==='Volumes'?'/Volumes/'+src[2]:(ds.find(d=>d.name.startsWith('Biurko'))||ds[0])?.path)||'';
  const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+' po selekcji';
  modal(`<h2>Eksport wyboru Lindy</h2><p>Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.</p><div style="margin-bottom:6px;color:var(--mu)">Dysk</div>`+
   ds.map(d=>`<div class="row${d.path===def?' on':''}" data-p="${d.path}"><span style="flex:1">💾 ${d.name}</span><span style="color:var(--mu)">wolne ${gb(d.free)}</span></div>`).join('')+
@@ -187,7 +187,7 @@ async function exportDlg(){const n=P.filter(p=>p.pick).length;
  $('#go').onclick=async()=>{const r=await api('/api/export',{disk,folder:$('#fn').value,who:'Linda'});if(r.error){toast(r.error);return;}window._lockM=true;
   modal(`<h2>Eksportuję…</h2><p id="ep">Przygotowanie</p><div class="bar"><i id="eb"></i></div>`);
   const t=setInterval(async()=>{const e=await api('/api/export');$('#ep').textContent=`${e.done} z ${e.total} zdjęć · ${gb(e.bytes||0)}`;$('#eb').style.width=(e.total?100*e.done/e.total:0)+'%';
-   if(!e.running){clearInterval(t);window._lockM=false;const disk=e.dest.startsWith('/Volumes/')?e.dest.split('/')[2]:'Ten Mac';
+   if(!e.running){clearInterval(t);window._lockM=false;const disk=e.dest.startsWith('/Volumes/')?e.dest.split('/')[2]:'Ten Mac (Biurko)';
     modal(e.error?`<h2>Eksport przerwany</h2><p>${e.error}</p><div class="btns"><button onclick="closeM()">Zamknij</button></div>`:
      `<h2>Gotowe</h2><p>Zapisano <b style="color:var(--tx)">${e.done} zdjęć</b> na dysku <b style="color:var(--tx)">${disk}</b> w folderze <b style="color:var(--tx)">${e.dest.split('/').pop()}</b>.</p>`+
      (e.bad&&e.bad.length?`<p style="color:var(--rd)">Nie skopiowały się w całości: ${e.bad.join(', ')}</p>`:`<p>Wszystkie pliki sprawdzone. Wpis dodany do historii selekcji.</p>`)+
