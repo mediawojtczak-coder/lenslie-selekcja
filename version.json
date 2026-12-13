@@ -1,8 +1,8 @@
 {
- "version": "0.9",
+ "version": "0.10",
  "files": {
-  "selekcja.py": "2c29bd5b32bafc907d8277dabf7bc78e157f9ae19353105576f8783ed277ba26",
-  "selekcja.html": "3129c131154a70c79efb82d74cc4a4abf6cdb17cb936e2d34e99c5ad0ee818ac"
+  "selekcja.py": "a93558ea9843071ab2f1d8d39c610a6850d11de686014f9f731dd9747e796ad5",
+  "selekcja.html": "8fd45c07d2f3c1a5b9a0c816da170c0c6e37fd9d56fbef240d1eec9860ff7b78"
  },
- "notes": "Przyciski w okienkach reagują za pierwszym kliknięciem.\nEnter potwierdza, Esc zamyka okienko.\nOkno programu jest od razu aktywne po uruchomieniu."
+ "notes": "Kółko myszy (albo przesunięcie dwoma palcami na gładziku) przewija pasek miniatur. Kliknięcie miniatury otwiera zdjęcie."
 }
