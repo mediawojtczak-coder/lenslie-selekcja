@@ -69,7 +69,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
   <div id="title"><b id="wname">–</b><span id="wsub">–</span></div><span id="ver2" style="color:#55555b;font-size:11px"></span>
   <div class="tiles">
    <div class="tile off" title="Propozycje AI – w przygotowaniu"><div class="n">–</div><div class="l"><span class="dot" style="background:var(--bl)"></span>Wybór AI</div></div>
-   <div class="tile" id="tG"><div class="n" id="nG">0</div><div class="l"><span class="dot" style="background:var(--gr)"></span>Wybór Lindy</div></div>
+   <div class="tile" id="tG"><div class="n" id="nG">0</div><div class="l"><span class="dot" style="background:var(--gr)"></span>Wybrane</div></div>
    <div class="tile off" title="Odrzuty AI – w przygotowaniu"><div class="n">–</div><div class="l"><span class="dot" style="background:var(--rd)"></span>Odrzucone AI</div></div>
   </div>
   <button id="bTime">Czas aparatów</button><button id="bHist">Historia</button><button id="bKeys" title="Skróty klawiszowe" style="width:34px;padding:7px 0">?</button><button class="pri" id="bDone">Gotowe</button>
@@ -129,7 +129,7 @@ function vis(){return filt?P.map((p,k)=>k).filter(k=>P[k].pick):P.map((p,k)=>k);
 function show(){if(!P.length)return;soff=0;const p=P[cur];
  $('#big').src='/img/big/'+p.i;
  const col=p.pick?'var(--gr)':'transparent';$('#ring').style.boxShadow=`inset 0 0 0 3px ${col}`;
- $('#cStat').innerHTML=p.pick?'<span class="dot" style="background:var(--gr)"></span>Wybór Lindy':'<span class="dot" style="background:var(--mu)"></span>Bez wyboru';
+ $('#cStat').innerHTML=p.pick?'<span class="dot" style="background:var(--gr)"></span>Wybrane':'<span class="dot" style="background:var(--mu)"></span>Bez wyboru';
  $('#cInfo').innerHTML=`<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span>${cur+1} / ${P.length} · ${p.n} · ${p.cam.split(' · ')[0]} · ${fmtT(p.t)}</span>${p.ex?`<span style="font-size:11px;color:#b5b5ba">${p.ex}</span>`:''}</span>`;
  const sk=p.s;if(sk>=0){const mem=P.filter(x=>x.s===sk);$('#cSer').style.display='';$('#cSer').innerHTML=`Seria · ${mem.length} ujęć <span class="kb">S</span>`;}else $('#cSer').style.display='none';
  for(let d=1;d<=6;d++){const q=P[cur+d];if(q){const im=new Image();im.src='/img/big/'+q.i;}}
@@ -225,7 +225,7 @@ async function exportDlg(){const n=P.filter(p=>p.pick).length;
  if(!n){toast('Nie wybrano żadnego zdjęcia');return;}
  const ds=await api('/api/disks');const src=S.folder.split('/');const def=(src[1]==='Volumes'?'/Volumes/'+src[2]:(ds.find(d=>d.name.startsWith('Biurko'))||ds[0])?.path)||'';
  const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+' po selekcji';
- modal(`<h2>Eksport wyboru Lindy</h2><p>Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.</p><div style="margin-bottom:6px;color:var(--mu)">Dysk</div>`+
+ modal(`<h2>Eksport wybranych zdjęć</h2><p>Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.</p><div style="margin-bottom:6px;color:var(--mu)">Dysk</div>`+
   ds.map(d=>`<div class="row${d.path===def?' on':''}" data-p="${d.path}"><span style="flex:1">💾 ${d.name}</span><span style="color:var(--mu)">wolne ${gb(d.free)}</span></div>`).join('')+
   `<div style="margin:12px 0 6px;color:var(--mu)">Nazwa folderu</div><input type="text" id="fn" value="${nm}">`+
   `<div style="margin:12px 0 6px;color:var(--mu)">Wszystkie zdjęcia z wesela (przed selekcją) są na dysku</div><input type="text" id="sd" value="${src[1]==='Volumes'?src[2]:'Ten Mac'}"><div class="btns"><button data-close="1">Anuluj</button><button class="pri" id="go">Eksportuj ${n} zdjęć</button></div>`);

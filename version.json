@@ -1,8 +1,8 @@
 {
- "version": "0.13",
+ "version": "0.14",
  "files": {
-  "selekcja.py": "f34f169118764ed2654de5115cc2f11b611a02b3826980a8a792089b618924cc",
-  "selekcja.html": "3a7f5431bd62a048fafac022f9b1d74767ce8a6fd04b9d7bfe2f51f964ad7942"
+  "selekcja.py": "f1b552b3da213882f968f7b23852122d0884cd15000db38ba7bcc5dd699dd66c",
+  "selekcja.html": "575bca0ea061fa828ac34e87e47e6d1d4b6643fb4febcc9b70a0df77bea0faf5"
  },
- "notes": "Okno otwiera się w tej samej wielkości i miejscu, w jakim zostało zamknięte (pierwszy raz prawie na cały ekran)."
+ "notes": "„Wybór Lindy” nazywa się teraz „Wybrane”."
 }
