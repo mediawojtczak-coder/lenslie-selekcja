@@ -1,0 +1,13 @@
+{
+ "version": "1.6.1",
+ "notes": "Automatyczne aktualizacje programu i wtyczki z GitHuba.",
+ "files": {
+  "styl.py": "2f517a8135fbf435aee5f0a0261c8668502aad27ccf55818326fc1064d7cccd8",
+  "INSTRUKCJA.txt": "9a011471d467e23e21520f3ecdb5410ed5434a2ef6eda737128d632db4451059",
+  "LenslieStyl.lrplugin/Dopasuj.lua": "287282898e631adc8e9775be0142530a4e2ca1dba09548cd1b15563f93e28dc3",
+  "LenslieStyl.lrplugin/Info.lua": "2f567ff4db3b8409148bb5ac105c16455ade608e996d76b31bf88203615ebea7",
+  "LenslieStyl.lrplugin/Ucz.lua": "363287d5be84ad379def2c3c5a233d7679b2f4c4a416ba769cf3d58f3b800ed5",
+  "LenslieStyl.lrplugin/UczPoEksporcie.lua": "1fb51a434ff7c6371abf55bdd717812893db6f49d80733a0b28e7f55b2e3e387",
+  "LenslieStyl.lrplugin/Wspolne.lua": "8097b895e312a08a0b236b119bbd732715bd34ffc14cbf31ed48677cfed20f77"
+ }
+}

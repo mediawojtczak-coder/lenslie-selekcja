@@ -1,0 +1,341 @@
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["numpy", "pillow", "scikit-learn", "onnxruntime"]
+# ///
+"""Lenslie Styl – uczy się, jak Adam poprawia ekspozycję i balans bieli, i robi to sam.
+Komendy (wywołuje je wtyczka Lightrooma):
+  prep   <lista.tsv>            – robi podglądy i cechy zdjęć (cache)
+  predict <lista.tsv> <out.tsv> – zapisuje poprawki dla zdjęć (ścieżka, ekspozycja, temperatura)
+  learn  <dane.tsv>             – dopisuje obrobione zdjęcia do nauki i uczy model od nowa
+  stats                         – ile zdjęć/sesji zna program
+  update                        – pobiera nową wersję programu i wtyczki z GitHuba (jeśli jest)
+"""
+import sys, os, json, math, hashlib, subprocess, tempfile, time
+import numpy as np
+from PIL import Image
+
+HOME = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(HOME, "cache"); os.makedirs(CACHE, exist_ok=True)
+DATA = os.path.join(HOME, "dane.npz")
+MODEL = os.path.join(HOME, "model.pkl")
+LOG = os.path.join(HOME, "log.txt")
+APPLIED = os.path.join(HOME, "zastosowane.tsv")   # co ustawił program (ścieżka, ekspozycja, temperatura)
+HIST = os.path.join(HOME, "historia.tsv")         # trafność na kolejnych weselach
+ONNX = os.path.join(HOME, "dino.onnx")            # „oczy” programu: sieć neuronowa DINOv2 (rozumie, co jest na zdjęciu)
+START = os.path.join(HOME, "dino_start.npz")      # gotowe „spojrzenia” sieci na zdjęcia startowe (boot-…)
+MODEL_V = 2
+KEYS = ["Exposure2012", "Temperature"]   # suwaki, które program ustawia sam (Tint dawał gorsze wyniki niż preset)
+LIMITS = {"Exposure2012": 2.0, "Temperature": 3000, "Tint": 30}
+
+def log(*a):
+    with open(LOG, "a") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(map(str, a)) + "\n")
+
+def key(path):
+    try: st = os.stat(path); s = f"{path}|{st.st_size}|{int(st.st_mtime)}"
+    except OSError: s = path
+    return hashlib.sha1(s.encode()).hexdigest()[:20]
+
+def preview(path):
+    """Mały podgląd RAW-a (ten sam sposób co przy zbieraniu danych: sips, 320 px)."""
+    out = os.path.join(CACHE, key(path) + ".jpg")
+    if not os.path.exists(out):
+        subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "70", "-Z", "320", path, "--out", out],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return out if os.path.exists(out) else None
+
+def features_img(jpg):
+    im = Image.open(jpg); e = im.getexif(); ex = e.get_ifd(0x8769); im = im.convert("RGB")
+    a = np.asarray(im.resize((160, max(1, int(160 * im.height / im.width)))), dtype=np.float32) / 255
+    L = 0.2126 * a[..., 0] + 0.7152 * a[..., 1] + 0.0722 * a[..., 2]
+    f = list(np.percentile(L, [1, 5, 25, 50, 75, 95, 99])) + [L.mean(), L.std(), (L < 0.03).mean(), (L > 0.97).mean()]
+    m = a.reshape(-1, 3).mean(0)
+    f += list(m) + [m[2] - m[0], m[1] - (m[0] + m[2]) / 2]
+    f += list(np.histogram(L, 16, (0, 1))[0] / L.size) + [im.width / im.height]
+    num = lambda k: float(ex.get(k, 0) or 0)
+    t, N, iso = num(0x829a), num(0x829d), num(0x8827)
+    ev = math.log2(N * N / t) - math.log2(iso / 100) if t > 0 and N > 0 and iso > 0 else 0
+    f += [ev, math.log2(iso) if iso > 0 else 0, math.log2(t) if t > 0 else 0, N, num(0x9203), num(0x9204), num(0x920a),
+          int(num(0x9209)) & 1, num(0xa403), num(0x9208), 1.0 if "ILCE" in str(e.get(0x0110, "")) else 0.0]
+    return np.array(f, dtype=np.float64)
+
+def shot_info(jpg):
+    """Czas zrobienia (s) i ustawienia aparatu – do wyłapywania serii."""
+    from datetime import datetime
+    e = Image.open(jpg).getexif(); ex = e.get_ifd(0x8769)
+    try:
+        t = datetime.strptime(str(ex.get(0x9003) or e.get(0x0132)), "%Y:%m:%d %H:%M:%S").timestamp()
+        t += float("0." + str(ex.get(0x9291, "0")).strip() or 0)
+    except Exception:
+        t = None
+    num = lambda k: float(ex.get(k, 0) or 0)
+    tt, N, iso = num(0x829a), num(0x829d), num(0x8827)
+    ev = math.log2(N * N / tt) - math.log2(iso / 100) if tt > 0 and N > 0 and iso > 0 else 0
+    return t, ev, str(e.get(0x0110, "")), int(num(0x9209)) & 1
+
+def series(infos, gap=5.0, dev=0.34):
+    """Dzieli zdjęcia na serie: zrobione po sobie (≤ gap s), tym samym aparatem, z tą samą ekspozycją aparatu i tym samym ustawieniem lampy."""
+    order = sorted([i for i, x in enumerate(infos) if x[0] is not None], key=lambda i: infos[i][0])
+    groups, cur = [], []
+    for i in order:
+        if cur:
+            a = infos[cur[-1]]; b = infos[i]
+            if b[0] - a[0] <= gap and b[2] == a[2] and abs(b[1] - a[1]) < dev and b[3] == a[3]:
+                cur.append(i); continue
+            groups.append(cur)
+        cur = [i]
+    if cur: groups.append(cur)
+    return [g for g in groups if len(g) > 1]
+
+def smooth(P, infos):
+    """W obrębie serii wszystkie zdjęcia dostają tę samą poprawkę (medianę serii)."""
+    P = P.copy()
+    for g in series(infos):
+        P[g] = np.median(P[g], axis=0)
+    return P
+
+_sess = None
+def emb_img(jpg):
+    """Wektor 768 liczb: jak sieć neuronowa „widzi” zdjęcie (światło, scena, twarze, kolory)."""
+    global _sess
+    if _sess is None:
+        import onnxruntime as ort
+        o = ort.SessionOptions(); o.log_severity_level = 3
+        _sess = ort.InferenceSession(ONNX, o, providers=["CPUExecutionProvider"])
+    im = Image.open(jpg).convert("RGB"); w, h = im.size; s = 224 / max(w, h)
+    im = im.resize((max(14, round(w * s / 14) * 14), max(14, round(h * s / 14) * 14)), Image.BICUBIC)
+    a = (np.asarray(im) / 255. - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
+    return _sess.run(None, {"x": a.transpose(2, 0, 1)[None].astype(np.float32)})[0][0].astype(np.float32)
+
+def ai_ok():
+    if not os.path.exists(ONNX): return False
+    try: import onnxruntime; return True
+    except Exception: return False
+
+def emb(path=None, k=None):
+    k = k or key(path); fp = os.path.join(CACHE, k + ".e.npy")
+    if os.path.exists(fp): return np.load(fp)
+    j = preview(path) if path else os.path.join(CACHE, k + ".jpg")
+    if not j or not os.path.exists(j): return None
+    v = emb_img(j); np.save(fp, v); return v
+
+def ensure_E(d):
+    """Dopisuje do danych „spojrzenia” sieci (raz, przy pierwszym uruchomieniu nowej wersji)."""
+    n = len(d["Y"])
+    if "E" in d and len(d["E"]) == n: return d
+    E = np.full((n, 768), np.nan, dtype=np.float32)
+    st = {}
+    if os.path.exists(START):
+        z = np.load(START, allow_pickle=True); st = dict(zip([str(i) for i in z["ids"]], z["E"]))
+    for i, k in enumerate(d["K"].tolist()):
+        k = str(k)
+        if k.startswith("boot-"):
+            if k[5:] in st: E[i] = st[k[5:]]
+        else:
+            try:
+                v = emb(k=k)
+                if v is not None: E[i] = v
+            except Exception: pass
+    d["E"] = E; np.savez(DATA, **d); log("dane: dodano spojrzenia sieci,", int((~np.isnan(E).any(1)).sum()), "z", n)
+    return d
+
+def feat(path):
+    fp = os.path.join(CACHE, key(path) + ".npy")
+    if os.path.exists(fp): return np.load(fp)
+    j = preview(path)
+    if not j: return None
+    v = features_img(j); np.save(fp, v); return v
+
+def read_tsv(p):
+    with open(p, encoding="utf-8") as f:
+        return [l.rstrip("\n").split("\t") for l in f if l.strip()]
+
+def load_data():
+    if not os.path.exists(DATA): return None
+    d = np.load(DATA, allow_pickle=True); return {k: d[k] for k in d.files}
+
+def train():
+    import pickle
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    d = load_data(); F, Y, S = d["F"], d["Y"], d["S"]
+    Fs, Ys = F.copy(), Y.copy()
+    for s in set(S):
+        i = S == s; Fs[i] -= F[i].mean(0); Ys[i] -= np.median(Y[i], 0)
+    # wagi: sesje dodane już po starcie (z Twoimi poprawkami po programie) liczą się 3×, a nowsze bardziej niż starsze
+    K = d["K"]; w = np.ones(len(Y))
+    live = np.array([not str(k).startswith("boot-") for k in K])
+    if live.any():
+        order = {s: i for i, s in enumerate(dict.fromkeys(S[live].tolist()))}
+        n = max(1, len(order) - 1)
+        for i in np.where(live)[0]: w[i] = 3.0 + 2.0 * order[S[i]] / n
+    hgb = lambda X, y, ww: HistGradientBoostingRegressor(max_iter=400, learning_rate=0.03, max_leaf_nodes=15,
+                                                         min_samples_leaf=10, random_state=0).fit(X, y, sample_weight=ww)
+    models = {"v": MODEL_V, "f": {k: hgb(Fs, Ys[:, j], w) for j, k in enumerate(KEYS)}}
+    if ai_ok():
+        try:
+            d = ensure_E(d); E = d["E"]; ve = ~np.isnan(E).any(1)
+            if ve.sum() >= 300:
+                from sklearn.decomposition import PCA
+                from sklearn.linear_model import Ridge
+                from sklearn.neighbors import KNeighborsRegressor
+                from sklearn.preprocessing import normalize
+                Ec = E[ve].astype(np.float64); Sv = S[ve]
+                for s in set(Sv):
+                    i = Sv == s; Ec[i] -= Ec[i].mean(0)
+                pca = PCA(32, random_state=0).fit(Ec); X2 = np.hstack([Fs[ve], pca.transform(Ec)])
+                models["ai"] = {
+                    "pca": pca,
+                    "dr": {k: hgb(X2, Ys[ve, j], w[ve]) for j, k in enumerate(KEYS)},
+                    "ridge": Ridge(30).fit(Ec, Ys[ve, KEYS.index("Temperature")], sample_weight=w[ve]),
+                    "knn": KNeighborsRegressor(25, weights="distance", metric="cosine").fit(normalize(Ec), Ys[ve]),
+                }
+        except Exception as e:
+            log("BŁĄD sieci (zostaje zwykły model):", repr(e))
+    with open(MODEL, "wb") as f: pickle.dump(models, f)
+    log("nauka:", len(Y), "zdjęć,", len(set(S)), "sesji, mózg AI:", "tak" if "ai" in models else "nie")
+    return models
+
+def load_models():
+    import pickle
+    try:
+        with open(MODEL, "rb") as f: m = pickle.load(f)
+        if isinstance(m, dict) and m.get("v") == MODEL_V and ("ai" in m or not ai_ok()): return m
+        return train()
+    except Exception:
+        return train()  # brak modelu albo inna wersja bibliotek – uczę od nowa (kilka sekund)
+
+def predict(lst, out):
+    rows = read_tsv(lst); paths = [r[0] for r in rows]
+    F = [feat(p) for p in paths]; ok = [i for i, v in enumerate(F) if v is not None]
+    res = {}
+    if ok:
+        X = np.array([F[i] for i in ok]); X = X - X.mean(0)
+        models = load_models()
+        med = lambda p: p - np.median(p, axis=0)
+        P = med(np.column_stack([models["f"][k].predict(X) for k in KEYS]))
+        if "ai" in models:
+            try:
+                from sklearn.preprocessing import normalize
+                a = models["ai"]; E = np.array([emb(paths[i]) for i in ok], dtype=np.float64); Ec = E - E.mean(0)
+                X2 = np.hstack([X, a["pca"].transform(Ec)])
+                DR = med(np.column_stack([a["dr"][k].predict(X2) for k in KEYS]))
+                Kn = med(a["knn"].predict(normalize(Ec)))
+                Dt = med(a["ridge"].predict(Ec))
+                P = 0.7 * DR + 0.3 * Kn
+                P[:, 1] = 0.7 * (0.5 * DR[:, 1] + 0.5 * Dt) + 0.3 * Kn[:, 1]
+            except Exception as e:
+                log("BŁĄD sieci przy dopasowaniu (użyty zwykły model):", repr(e))
+        P -= np.median(P, axis=0)  # przesunięcie względem „typowego” zdjęcia z tej sesji (to ma preset)
+        P = smooth(P, [shot_info(preview(paths[i])) for i in ok])  # serie zdjęć dostają te same ustawienia
+        for n, i in enumerate(ok):
+            res[paths[i]] = {k: float(np.clip(P[n, j], -LIMITS[k], LIMITS[k])) for j, k in enumerate(KEYS)}
+    with open(out, "w", encoding="utf-8") as f:   # ścieżka \t zmiana ekspozycji \t zmiana temperatury
+        for p, v in res.items():
+            f.write(p + "\t" + "\t".join(f"{v[k]:.4f}" for k in KEYS) + "\n")
+    log("przewidywanie:", len(paths), "zdjęć, gotowe", len(res))
+
+def learn(tsv):
+    """Wiersz: ścieżka \t sesja \t Exposure2012 \t Temperature \t Tint"""
+    d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object)}
+    if ai_ok() and len(d["Y"]): d = ensure_E(d)
+    known = {k: i for i, k in enumerate(d["K"].tolist())}; F, Y, S, K, EN = [], [], [], [], []; upd = 0
+    for r in read_tsv(tsv):
+        p, s = r[0], r[1]
+        try: y = [float(x) for x in r[2:2 + len(KEYS)]]
+        except ValueError: continue
+        k = key(p)
+        if k in known:  # zdjęcie już znane – zapamiętaj nowsze (poprawione) ustawienia
+            i = known[k]
+            if not np.allclose(d["Y"][i], y): d["Y"][i] = y; upd += 1
+            continue
+        v = feat(p)
+        if v is None: continue
+        e = None
+        if ai_ok():
+            try: e = emb(p)
+            except Exception: e = None
+        F.append(v); Y.append(y); S.append(s); K.append(k); EN.append(e if e is not None else np.full(768, np.nan, np.float32))
+    if F or upd:
+        F0 = d["F"] if d["F"].size else np.zeros((0, len(F[0])))
+        if F:
+            E0 = d["E"] if "E" in d and len(d["E"]) == len(d["Y"]) else np.full((len(d["Y"]), 768), np.nan, np.float32)
+            d = {"F": np.vstack([F0, F]), "Y": np.vstack([d["Y"], Y]), "S": np.concatenate([d["S"], np.array(S, dtype=object)]),
+                 "K": np.concatenate([d["K"], np.array(K, dtype=object)]), "E": np.vstack([E0, np.array(EN, np.float32)])}
+        np.savez(DATA, **d)
+    log("nauka – nowe zdjęcia:", len(F), "zaktualizowane:", upd)
+    train()
+    raport = measure(tsv)
+    print(f"Dodano {len(F)} zdjęć, zaktualizowano {upd}. Program zna teraz {len(d['Y'])} zdjęć z {len(set(d['S']))} sesji." + raport)
+
+def measure(tsv):
+    """Porównuje to, co ustawił program, z Twoimi końcowymi ustawieniami – ile zdjęć zostawiłeś bez zmian."""
+    if not os.path.exists(APPLIED): return ""
+    applied = {}
+    for r in read_tsv(APPLIED):
+        try: applied[r[0]] = (float(r[1]), float(r[2]))
+        except (ValueError, IndexError): pass
+    de, dt, sesja, used = [], [], "", set()
+    for r in read_tsv(tsv):
+        if r[0] in applied:
+            try: e, t = float(r[2]), float(r[3])
+            except ValueError: continue
+            de.append(abs(e - applied[r[0]][0])); dt.append(abs(t - applied[r[0]][1])); sesja = r[1]; used.add(r[0])
+    if len(de) < 5: return ""
+    de, dt = np.array(de), np.array(dt)
+    bez = 100 * ((de < 0.05) & (dt < 50)).mean()
+    ok = 100 * ((de <= 0.25) & (dt <= 300)).mean()
+    with open(APPLIED, "w") as f:   # zmierzone zdjęcia usuwamy z listy
+        for p, v in applied.items():
+            if p not in used: f.write(f"{p}\t{v[0]}\t{v[1]}\n")
+    nazwa = os.path.basename(os.path.dirname(sesja)) if os.path.basename(sesja).lower() in ("po selekcji", "do selekcji") else os.path.basename(sesja)
+    with open(HIST, "a") as f:
+        f.write(f"{time.strftime('%Y-%m-%d')}\t{nazwa}\t{len(de)}\t{bez:.0f}\t{ok:.0f}\t{de.mean():.2f}\t{dt.mean():.0f}\n")
+    out = (f"\n\nTRAFNOŚĆ NA TEJ SESJI ({len(de)} zdjęć):\n• bez Twoich zmian: {bez:.0f}%\n• prawie trafione (±0,25 EV i ±300 K): {ok:.0f}%\n"
+           f"• średnia Twoja poprawka: {de.mean():.2f} EV, {dt.mean():.0f} K")
+    hist = read_tsv(HIST)
+    if len(hist) > 1:
+        out += "\n\nPoprzednie sesje (prawie trafione): " + ", ".join(f"{h[1][:18]} {h[4]}%" for h in hist[-6:-1])
+    return out
+
+REPO = os.environ.get("LS_STYL_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/styl/")
+
+def update():
+    """Porównuje sumy kontrolne plików z wersją na GitHubie i pobiera tylko zmienione. Dane i model (nauka) nigdy nie są ruszane."""
+    import urllib.request
+    get = lambda n: urllib.request.urlopen(urllib.request.Request(REPO + n.replace(" ", "%20") + f"?t={int(time.time())}", headers={"Cache-Control": "no-cache"}), timeout=8).read()
+    try: info = json.loads(get("version.json"))
+    except Exception as e:
+        log("aktualizacja niedostępna:", repr(e)); print("BEZ ZMIAN"); return
+    changed = []
+    for name, sha in info.get("files", {}).items():
+        if ".." in name or name.startswith("/"): continue
+        path = os.path.join(HOME, name)
+        cur = hashlib.sha256(open(path, "rb").read()).hexdigest() if os.path.exists(path) else ""
+        if cur == sha: continue
+        data = get(name)
+        if hashlib.sha256(data).hexdigest() != sha: log("aktualizacja: zła suma", name); print("BEZ ZMIAN"); return
+        changed.append((path, data, name))
+    for path, data, _ in changed:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".nowy"; open(tmp, "wb").write(data); os.replace(tmp, path)
+    if not changed: print("BEZ ZMIAN"); return
+    plugin = any(n.startswith("LenslieStyl.lrplugin/") for _, _, n in changed)
+    log("zaktualizowano do", info.get("version"), [n for _, _, n in changed])
+    print("AKTUALIZACJA|" + str(info.get("version", "")) + "|" + ("1" if plugin else "0") + "|" + info.get("notes", "").replace("\n", " / "))
+
+if __name__ == "__main__":
+    c = sys.argv[1] if len(sys.argv) > 1 else "stats"
+    try:
+        if c == "prep":
+            ai = ai_ok()
+            for r in read_tsv(sys.argv[2]):
+                if feat(r[0]) is not None and ai:
+                    try: emb(r[0])
+                    except Exception as e: log("BŁĄD sieci:", repr(e)); ai = False
+        elif c == "predict": predict(sys.argv[2], sys.argv[3])
+        elif c == "learn": learn(sys.argv[2])
+        elif c == "train": train()
+        elif c == "update": update()
+        else:
+            d = load_data(); print(f"Program zna {0 if d is None else len(d['Y'])} zdjęć z {0 if d is None else len(set(d['S']))} sesji." + (" Mózg AI: włączony." if ai_ok() else ""))
+    except Exception as e:
+        log("BŁĄD", c, repr(e)); print("BŁĄD:", e); sys.exit(1)

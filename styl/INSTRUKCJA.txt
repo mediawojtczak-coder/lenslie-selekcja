@@ -1,0 +1,23 @@
+LENSLIE STYL – automatyczna ekspozycja i balans bieli w Twoim stylu
+
+INSTALACJA (raz)
+1. Terminal → wklej i Enter:
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+2. Lightroom Classic → Plik → Menedżer zewnętrznych modułów → Dodaj →
+   wybierz LenslieStyl.lrplugin (w tym folderze) → Gotowe.
+   Folderu „Lenslie Styl” nie przenoś później (a jeśli przeniesiesz – dodaj wtyczkę jeszcze raz).
+
+NOWE WESELE
+1. Zaznacz wszystkie zdjęcia → Plik → Dodatki zewnętrznych modułów →
+   „Lenslie Styl: dopasuj zaznaczone zdjęcia”.
+2. W oknie wybierz swój preset (program go zapamięta). Program nałoży preset
+   i dopasuje każdemu zdjęciu ekspozycję i balans bieli. Serie zdjęć dostają te same ustawienia.
+   Zdjęcia z dużą zmianą trafiają do kolekcji „Lenslie Styl – do sprawdzenia”.
+3. Popraw, co chcesz. Cofnięcie: Edycja → Cofnij.
+
+NAUKA – AUTOMATYCZNIE
+• Przy eksporcie: w oknie eksportu po lewej, w „Akcje po eksporcie”, dodaj
+  „Lenslie Styl: ucz się po eksporcie” (raz, potem zapisz jako swój preset eksportu).
+  Każdy eksport gotowej sesji = program uczy się na Twoich poprawkach (w tle).
+• Dodatkowo: przy dopasowaniu kolejnej sesji program sam uczy się na poprzedniej.
+• Ręcznie (gdy chcesz): „Lenslie Styl: ucz się z zaznaczonych zdjęć”.

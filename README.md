@@ -6,3 +6,7 @@ Uruchomienie: dwuklik na `Lenslie Selekcja.command` (pierwszy raz: prawy przycis
 Program przy każdym starcie sprawdza `version.json` w tym repozytorium i sam pobiera nowszą wersję.
 
 Repozytorium zawiera wyłącznie kod programu – żadnych zdjęć ani danych klientów.
+
+## Lenslie Styl (folder `styl/`)
+
+Program i wtyczka do Lightrooma, które obrabiają zdjęcia w stylu fotografa. Wtyczka przy dopasowaniu i nauce sprawdza `styl/version.json` i pobiera tylko zmienione pliki. Dane nauki (`dane.npz`, `model.pkl`, historia) zostają wyłącznie na komputerze fotografa i nigdy nie trafiają do repozytorium. Duży plik modelu `dino.onnx` nie jest aktualizowany automatycznie.
