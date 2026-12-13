@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.11"
+VERSION = "0.12"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -196,6 +196,18 @@ def raw_preview(path):
         except Exception: pass
     return None
 
+def raw_full(path):
+    """Największy JPG zapisany w RAW-ie (w Canonach pełna rozdzielczość) – do lupy 100%."""
+    with open(path, "rb") as f: d = f.read(16_000_000)
+    best = None
+    for m in re.finditer(b"\xff\xd8\xff", d):
+        try:
+            b = io.BytesIO(d[m.start():]); im = Image.open(b); w = im.size[0]
+            if w > 2600 and (best is None or w > best[0]):
+                im.load(); raw = d[m.start():m.start() + b.tell()]; end = raw.rfind(b"\xff\xd9"); best = (w, raw[:end + 2] if end > 0 else raw)
+        except Exception: pass
+    return best[1] if best else None
+
 ORIENT = {3: Image.Transpose.ROTATE_180, 6: Image.Transpose.ROTATE_270, 8: Image.Transpose.ROTATE_90}
 
 # ---------- XMP ----------
@@ -333,6 +345,19 @@ class Session:
         except Exception as e:
             log("podgląd błąd", self.names[i], repr(e)); return False
 
+    def make_full(self, i):
+        p = self.cached(i, "full")
+        if os.path.exists(p): return p
+        try:
+            b = raw_full(self.files[i])
+            if not b: return self.cached(i, "big") if self.make_preview(i) else None
+            o = (self.meta[i] or raw_meta(self.files[i])).get("orient", 1)
+            if o in ORIENT:
+                im = Image.open(io.BytesIO(b)).convert("RGB").transpose(ORIENT[o]); bb = io.BytesIO(); im.save(bb, "JPEG", quality=90); b = bb.getvalue()
+            os.makedirs(os.path.dirname(p), exist_ok=True); atomic_write(p, b); return p
+        except Exception as e:
+            log("lupa błąd", self.names[i], repr(e)); return self.cached(i, "big")
+
     def _previews(self):
         """Podglądy w tle: najpierw okolice miejsca, w którym jest Linda, potem reszta po kolei."""
         done = set(i for i in range(len(self.files)) if os.path.exists(self.cached(i, "big")) and os.path.exists(self.cached(i, "th")))
@@ -439,7 +464,7 @@ def disks():
         except Exception: pass
     return out
 
-def export(sess, dest, who):
+def export(sess, dest, who, src_disk=""):
     EXPORT.update(running=True, done=0, total=0, bytes=0, error=None, dest=dest, files=[])
     try:
         idx = [i for i in sess.order if sess.label[i] in PICK_LABELS]
@@ -456,7 +481,7 @@ def export(sess, dest, who):
         disk = dest.split("/")[2] if dest.startswith("/Volumes/") else "Ten Mac"
         h.insert(0, {"date": time.strftime("%Y-%m-%d %H:%M"), "wesele": os.path.basename(sess.folder.rstrip("/")),
                      "kto": who, "wybrane": len(idx), "wszystkie": len(sess.files), "dysk": disk, "folder": dest,
-                     "zrodlo": sess.folder, "czas": round(sess.work), "bledy": len(bad)})
+                     "zrodlo": sess.folder, "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
         atomic_write(HISTORY, json.dumps(h, ensure_ascii=False, indent=1))
         log("eksport", dest, len(idx), "zdjęć, błędów", len(bad))
     except Exception as e:
@@ -491,6 +516,10 @@ class H(BaseHTTPRequestHandler):
         if u.path.startswith("/img/"):
             kind, i = u.path.split("/")[2], int(u.path.split("/")[3])
             if not s or i >= len(s.files): return self.send(404, "")
+            if kind == "full":
+                p = s.make_full(i)
+                if p and os.path.exists(p): return self.send(200, open(p, "rb").read(), "image/jpeg", cache=True)
+                return self.send(404, "")
             p = s.cached(i, "th" if kind == "th" else "big")
             if not os.path.exists(p): s.make_preview(i)
             if os.path.exists(p): return self.send(200, open(p, "rb").read(), "image/jpeg", cache=True)
@@ -533,7 +562,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/export":
             if EXPORT.get("running"): return self.send(400, {"error": "Eksport już trwa."})
             dest = os.path.join(b["disk"], b["folder"].strip().replace("/", "-"))
-            threading.Thread(target=export, args=(s, dest, b.get("who", "Linda")), daemon=True).start()
+            threading.Thread(target=export, args=(s, dest, b.get("who", "Linda"), b.get("src_disk", "")), daemon=True).start()
             return self.send(200, {"ok": True, "dest": dest})
         if u.path == "/api/restart":
             self.send(200, {"ok": True})

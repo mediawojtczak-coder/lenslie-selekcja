@@ -47,6 +47,14 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
 .kb{display:inline-flex;min-width:18px;height:18px;padding:0 5px;border-radius:5px;background:var(--p3);align-items:center;justify-content:center;font-size:11px}
 #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:4;background:var(--bg)}
 .bar{height:6px;background:var(--p2);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gr);width:0}
+.zoom{position:absolute;inset:0;overflow:hidden;display:none;background:#000;cursor:zoom-out;z-index:2}
+.zoom img{position:absolute;max-width:none;max-height:none;user-select:none;-webkit-user-drag:none}
+#cmp{position:absolute;inset:0;display:none;grid-template-columns:1fr 1fr;gap:6px;background:#000;z-index:3}
+.pane{position:relative;overflow:hidden;background:#000;cursor:zoom-in}
+.pane>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.pane .pr{position:absolute;inset:0;pointer-events:none;border-radius:4px;z-index:3}
+.pane .pc{position:absolute;top:10px;left:10px;z-index:4}
+.pane.act .pr{outline:2px solid #fff;outline-offset:-2px}
 #toast{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);z-index:20;display:none}
 </style></head><body>
 <div id="start"><div class="box" style="min-width:520px">
@@ -66,7 +74,8 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
   </div>
   <button id="bTime">Czas aparatów</button><button id="bHist">Historia</button><button id="bKeys" title="Skróty klawiszowe" style="width:34px;padding:7px 0">?</button><button class="pri" id="bDone">Gotowe</button>
  </div>
- <div id="stage"><img id="big" alt=""><div id="ring"></div>
+ <div id="stage"><img id="big" alt="" style="cursor:zoom-in"><div id="zoom" class="zoom"><img id="zimg" alt=""></div><div id="ring"></div>
+  <div id="cmp"><div class="pane" id="pA"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div><div class="pane" id="pB"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div></div>
   <div class="ov" style="top:12px;left:12px"><span class="cap" id="cStat"></span><span class="cap" id="cSer" style="display:none;cursor:pointer"></span></div>
   <div class="ov" style="top:12px;right:12px"><span class="cap" id="cInfo"></span></div>
   <div class="ov" style="bottom:12px;right:12px"><span class="cap" id="cPrev"></span></div>
@@ -124,6 +133,7 @@ function show(){if(!P.length)return;soff=0;const p=P[cur];
  $('#cInfo').innerHTML=`<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span>${cur+1} / ${P.length} · ${p.n} · ${p.cam.split(' · ')[0]} · ${fmtT(p.t)}</span>${p.ex?`<span style="font-size:11px;color:#b5b5ba">${p.ex}</span>`:''}</span>`;
  const sk=p.s;if(sk>=0){const mem=P.filter(x=>x.s===sk);$('#cSer').style.display='';$('#cSer').innerHTML=`Seria · ${mem.length} ujęć <span class="kb">S</span>`;}else $('#cSer').style.display='none';
  for(let d=1;d<=6;d++){const q=P[cur+d];if(q){const im=new Image();im.src='/img/big/'+q.i;}}
+ if(zoomOn&&!cmpOn)zoomLoad();
  clearTimeout(seenT);seenT=setTimeout(()=>markSeen([p.i],p.i),150);
  header();strip();mapDraw();}
 function header(){$('#ver2').textContent='v'+(S.version||'');const n=P.filter(p=>p.pick).length,s=P.filter(p=>p.seen).length;$('#nG').textContent=n;$('#wname').textContent=S.name;
@@ -144,7 +154,7 @@ $('#strip').addEventListener('wheel',e=>{e.preventDefault();const d=Math.abs(e.d
 $('#map').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();cur=Math.min(P.length-1,Math.floor((e.clientX-r.left)/r.width*P.length));show();};
 function markSeen(ids,pos){ids.forEach(i=>{seenQ.add(i);P[byI[i]].seen=true;});api('/api/seen',{idx:[...seenQ],pos});seenQ.clear();header();}
 function move(d){const v=vis();let k=v.indexOf(cur);if(k<0){k=v.findIndex(x=>x>cur);if(k<0)k=v.length-1;}else k=Math.max(0,Math.min(v.length-1,k+d));if(v.length){cur=v[k];show();}}
-async function setPick(k,pick){const p=P[k];if(p.pick===pick)return;p.pick=pick;api('/api/mark',{i:p.i,pick});if(serOpen)serDraw();else show();}
+async function setPick(k,pick){const p=P[k];if(p.pick===pick)return;p.pick=pick;api('/api/mark',{i:p.i,pick});if(serOpen)serDraw();else if(cmpOn){header();cmpDraw();}else show();}
 async function undo(){const r=await api('/api/undo',{});if(r.i==null){toast('Nie ma czego cofnąć');return;}const k=byI[r.i];P[k].pick=r.pick;cur=k;toast('Cofnięto');if(serOpen)serDraw();else show();}
 $('#tG').onclick=()=>{filt=!filt;if(filt&&!P[cur].pick)move(0);else show();};
 $('#cSer').onclick=()=>openSeries();
@@ -163,16 +173,40 @@ function nextSeries(d){const sk=P[cur].s;const ids=[...new Set(P.map(p=>p.s).fil
 function modal(h){$('#mb').innerHTML=h;$('#m').style.display='flex';const b=$('#mb .btns button.pri');if(b)setTimeout(()=>b.focus(),30);}function closeM(){$('#m').style.display='none';}
 $('#m').addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-close]')){closeM();return;}if(e.target.id==='m'&&!window._lockM)closeM();});
 $('#bHist').onclick=async()=>{const h=await api('/api/history');
- modal(`<h2>Historia selekcji</h2><p>Kliknij wiersz, żeby otworzyć folder w Finderze (dysk musi być podłączony).</p>`+(h.length?`<table><tr><th>Data</th><th>Wesele</th><th>Kto</th><th>Wybrane</th><th>Dysk</th><th>Folder</th><th>Czas pracy</th></tr>`+
- h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} z ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td></tr>`).join('')+'</table>':'<p>Jeszcze nic nie wyeksportowano.</p>')+`<div class="btns"><button data-close="1">Zamknij</button></div>`);
+ modal(`<h2>Historia selekcji</h2><p>Kliknij wiersz, żeby otworzyć folder w Finderze (dysk musi być podłączony).</p>`+(h.length?`<table><tr><th>Data</th><th>Wesele</th><th>Kto</th><th>Wybrane</th><th>Wybrane na dysku</th><th>Folder</th><th>Całość na dysku</th><th>Czas pracy</th></tr>`+
+ h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} z ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${r.dysk_zrodla||'–'}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td></tr>`).join('')+'</table>':'<p>Jeszcze nic nie wyeksportowano.</p>')+`<div class="btns"><button data-close="1">Zamknij</button></div>`);
  document.querySelectorAll('.hr').forEach(e=>e.onclick=()=>api('/api/reveal',{path:e.dataset.p}));};
 function keysDlg(){modal(`<h2>Skróty klawiszowe</h2><table>
 <tr><td><span class="kb">←</span> <span class="kb">→</span></td><td>poprzednie / następne zdjęcie</td></tr>
 <tr><td><span class="kb">1</span></td><td>biorę (zielone)</td></tr><tr><td><span class="kb">0</span></td><td>zdejmij wybór</td></tr>
 <tr><td><span class="kb">S</span></td><td>cała seria na jednym ekranie (w serii: <span class="kb">1</span>–<span class="kb">9</span> wybór, <span class="kb">↓</span> następna seria, <span class="kb">Esc</span> zamknij)</td></tr>
+<tr><td><span class="kb">Z</span> / klik</td><td>lupa 100% (ruch myszy przesuwa, <span class="kb">Z</span> albo klik – wyjście)</td></tr>
+<tr><td><span class="kb">C</span></td><td>porównanie dwóch zdjęć (<span class="kb">←</span> <span class="kb">→</span> zmienia aktywne, <span class="kb">Tab</span> przełącza A/B, <span class="kb">1</span>/<span class="kb">0</span> wybór, <span class="kb">Esc</span> wyjście)</td></tr>
 <tr><td><span class="kb">⌘Z</span></td><td>cofnij</td></tr><tr><td><span class="kb">Home</span> <span class="kb">End</span></td><td>pierwsze / ostatnie zdjęcie</td></tr>
 <tr><td>kółko myszy</td><td>przewijanie paska miniatur</td></tr><tr><td><span class="kb">?</span></td><td>to okienko</td></tr></table><div class="btns"><button class="pri" data-close="1">OK</button></div>`);}
 $('#bKeys').onclick=keysDlg;
+// ---------- lupa 100% ----------
+let zoomOn=false,zm=[0.5,0.5],mouse=[0,0];
+function relOf(img,x,y){const r=img.getBoundingClientRect(),nw=img.naturalWidth||1,nh=img.naturalHeight||1,sc=Math.min(r.width/nw,r.height/nh),dw=nw*sc,dh=nh*sc,l=r.left+(r.width-dw)/2,tp=r.top+(r.height-dh)/2;return[Math.min(1,Math.max(0,(x-l)/dw)),Math.min(1,Math.max(0,(y-tp)/dh))];}
+function placeZ(box,zi){const cw=box.clientWidth,ch=box.clientHeight,W=zi.naturalWidth,H=zi.naturalHeight;zi.style.left=(W>cw?-zm[0]*(W-cw):(cw-W)/2)+'px';zi.style.top=(H>ch?-zm[1]*(H-ch):(ch-H)/2)+'px';}
+function zoomAt(rel){zoomOn=true;zm=[rel[0],rel[1]];zoomLoad();}
+function zoomLoad(){if(cmpOn){['pA','pB'].forEach((id,j)=>{const pn=$('#'+id),b=pn.querySelector('.zoom'),zi=b.querySelector('img'),k=j?cB:cA;b.style.display='block';zi.onload=()=>placeZ(b,zi);zi.src='/img/full/'+P[k].i;});return;}
+ const b=$('#zoom'),zi=$('#zimg');b.style.display='block';zi.onload=()=>placeZ(b,zi);zi.src='/img/full/'+P[cur].i;}
+function zoomOff(){zoomOn=false;document.querySelectorAll('.zoom').forEach(z=>z.style.display='none');}
+function panTo(box,x,y){const r=box.getBoundingClientRect();zm=[Math.min(1,Math.max(0,(x-r.left)/r.width)),Math.min(1,Math.max(0,(y-r.top)/r.height))];document.querySelectorAll('.zoom').forEach(z=>{if(z.style.display==='block')placeZ(z,z.querySelector('img'));});}
+$('#big').addEventListener('click',e=>zoomAt(relOf($('#big'),e.clientX,e.clientY)));
+$('#zoom').addEventListener('click',zoomOff);
+$('#stage').addEventListener('mousemove',e=>{mouse=[e.clientX,e.clientY];if(zoomOn){const z=e.target.closest('.zoom')||e.target.closest('.pane')?.querySelector('.zoom');if(z&&z.style.display==='block')panTo(z,e.clientX,e.clientY);}});
+function zoomToggle(){if(zoomOn){zoomOff();return;}const img=cmpOn?($('#pB').querySelector(':scope>img')):$('#big');zoomAt(relOf(img,mouse[0],mouse[1]));}
+// ---------- porównanie dwóch zdjęć ----------
+let cmpOn=false,cA=0,cB=1,cAct='B';
+function cmpOpen(){const v=vis();const k=v.indexOf(cur);cA=cur;cB=v[Math.min(v.length-1,k+1)]??cur;if(cB===cA&&k>0)cA=v[k-1];cmpOn=true;cAct='B';$('#cmp').style.display='grid';cmpDraw();markSeen([P[cA].i,P[cB].i],P[cB].i);}
+function cmpClose(){cmpOn=false;zoomOff();$('#cmp').style.display='none';cur=cB;show();}
+function cmpDraw(){[['pA',cA],['pB',cB]].forEach(([id,k])=>{const pn=$('#'+id),p=P[k];pn.querySelector(':scope>img').src='/img/big/'+p.i;pn.querySelector('.pr').style.boxShadow=`inset 0 0 0 3px ${p.pick?'var(--gr)':'transparent'}`;
+ pn.querySelector('.pc').innerHTML=`<span class="dot" style="background:${p.pick?'var(--gr)':'var(--mu)'}"></span>${id==='pA'?'A':'B'} · ${p.n} · ${fmtT(p.t)}`;pn.classList.toggle('act',(id==='pA'?'A':'B')===cAct);});
+ if(zoomOn)zoomLoad();}
+['pA','pB'].forEach(id=>{const pn=$('#'+id);pn.addEventListener('click',e=>{cAct=id==='pA'?'A':'B';if(e.target.closest('.zoom')){zoomOff();cmpDraw();return;}zoomAt(relOf(pn.querySelector(':scope>img'),e.clientX,e.clientY));cmpDraw();});});
+function cmpMove(d){const v=vis();if(cAct==='A'){let k=v.indexOf(cA)+d;if(v[k]===cB)k+=d;if(k>=0&&k<v.length)cA=v[k];}else{let k=v.indexOf(cB)+d;if(v[k]===cA)k+=d;if(k>=0&&k<v.length)cB=v[k];}markSeen([P[cA].i,P[cB].i],P[cB].i);cmpDraw();}
 let wzor=null;
 $('#bTime').onclick=()=>{const cams=Object.keys(S.cams);const p=P[cur];
  modal(`<h2>Czas aparatów</h2><p>Zegary aparatów rzadko są zgodne. Wskaż ten sam moment z dwóch aparatów, a program przesunie cały aparat. Pliki RAW się nie zmieniają.</p>`+
@@ -193,9 +227,10 @@ async function exportDlg(){const n=P.filter(p=>p.pick).length;
  const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+' po selekcji';
  modal(`<h2>Eksport wyboru Lindy</h2><p>Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.</p><div style="margin-bottom:6px;color:var(--mu)">Dysk</div>`+
   ds.map(d=>`<div class="row${d.path===def?' on':''}" data-p="${d.path}"><span style="flex:1">💾 ${d.name}</span><span style="color:var(--mu)">wolne ${gb(d.free)}</span></div>`).join('')+
-  `<div style="margin:12px 0 6px;color:var(--mu)">Nazwa folderu</div><input type="text" id="fn" value="${nm}"><div class="btns"><button data-close="1">Anuluj</button><button class="pri" id="go">Eksportuj ${n} zdjęć</button></div>`);
+  `<div style="margin:12px 0 6px;color:var(--mu)">Nazwa folderu</div><input type="text" id="fn" value="${nm}">`+
+  `<div style="margin:12px 0 6px;color:var(--mu)">Wszystkie zdjęcia z wesela (przed selekcją) są na dysku</div><input type="text" id="sd" value="${src[1]==='Volumes'?src[2]:'Ten Mac'}"><div class="btns"><button data-close="1">Anuluj</button><button class="pri" id="go">Eksportuj ${n} zdjęć</button></div>`);
  let disk=def;document.querySelectorAll('.row[data-p]').forEach(e=>e.onclick=()=>{disk=e.dataset.p;document.querySelectorAll('.row[data-p]').forEach(x=>x.classList.toggle('on',x===e));});
- $('#go').onclick=async()=>{const r=await api('/api/export',{disk,folder:$('#fn').value,who:'Linda'});if(r.error){toast(r.error);return;}window._lockM=true;
+ $('#go').onclick=async()=>{const r=await api('/api/export',{disk,folder:$('#fn').value,who:'Linda',src_disk:$('#sd').value.trim()});if(r.error){toast(r.error);return;}window._lockM=true;
   modal(`<h2>Eksportuję…</h2><p id="ep">Przygotowanie</p><div class="bar"><i id="eb"></i></div>`);
   const t=setInterval(async()=>{const e=await api('/api/export');$('#ep').textContent=`${e.done} z ${e.total} zdjęć · ${gb(e.bytes||0)}`;$('#eb').style.width=(e.total?100*e.done/e.total:0)+'%';
    if(!e.running){clearInterval(t);window._lockM=false;const disk=e.dest.startsWith('/Volumes/')?e.dest.split('/')[2]:'Ten Mac (Biurko)';
@@ -207,6 +242,8 @@ async function exportDlg(){const n=P.filter(p=>p.pick).length;
 // ---------- klawisze ----------
 document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.key==='Escape'&&!window._lockM)closeM();else if(e.key==='Enter'&&e.target.tagName!=='INPUT'){const b=$('#mb .btns button.pri')||$('#mb .btns button');if(b){e.preventDefault();b.click();}}return;}
  if(e.target.tagName==='INPUT')return;const z=(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z';if(z){undo();e.preventDefault();return;}
+ if(cmpOn){if(e.key==='Escape'||e.key==='c'||e.key==='C')cmpClose();else if(e.key==='ArrowRight')cmpMove(1);else if(e.key==='ArrowLeft')cmpMove(-1);
+  else if(e.key==='Tab'){cAct=cAct==='A'?'B':'A';cmpDraw();}else if(e.key==='1'||e.key==='0'){const k=cAct==='A'?cA:cB;setPick(k,e.key==='1');cmpDraw();}else if(e.key==='z'||e.key==='Z')zoomToggle();else return;e.preventDefault();return;}
  if(serOpen){const m=serOpen;
   if(e.key==='Escape'||e.key==='s'||e.key==='S'){closeSeries();}
   else if(/^[1-9]$/.test(e.key)){const j=+e.key-1;if(j<m.length){serHov=j;setPick(m[j],!P[m[j]].pick);}}
@@ -214,7 +251,7 @@ document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.
   else if(e.key==='ArrowDown'){nextSeries(1);}else if(e.key==='ArrowUp'){nextSeries(-1);}
   else if(e.key==='0'){setPick(m[serHov],false);}else return;e.preventDefault();return;}
  if(e.key==='ArrowRight'){move(1);}else if(e.key==='ArrowLeft'){move(-1);}else if(e.key==='1'){setPick(cur,true);}else if(e.key==='0'){setPick(cur,false);}
- else if(e.key==='s'||e.key==='S'){openSeries();}else if(e.key==='?'){keysDlg();}else if(e.key==='Home'){cur=vis()[0]??0;show();}else if(e.key==='End'){const v=vis();cur=v[v.length-1]??0;show();}else return;e.preventDefault();});
+ else if(e.key==='s'||e.key==='S'){zoomOff();openSeries();}else if(e.key==='z'||e.key==='Z'){zoomToggle();}else if(e.key==='c'||e.key==='C'){zoomOff();cmpOpen();}else if(e.key==='Escape'&&zoomOn){zoomOff();}else if(e.key==='?'){keysDlg();}else if(e.key==='Home'){cur=vis()[0]??0;show();}else if(e.key==='End'){const v=vis();cur=v[v.length-1]??0;show();}else return;e.preventDefault();});
 window.addEventListener('resize',()=>{if(P.length)show();});
 load(true);
 </script></body></html>

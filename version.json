@@ -1,8 +1,8 @@
 {
- "version": "0.11",
+ "version": "0.12",
  "files": {
-  "selekcja.py": "be889ddf6b0bfc3b4733c4290d249ac0d0b5563cbb4154500d87b1a99f1b9950",
-  "selekcja.html": "80e1ba74d4b3be2c6f12f5b15db296f0331238fd755e023f8eed9611516fca43"
+  "selekcja.py": "94ce9a6233f22255164372c1a0c0a266830a8516403fb587fa27a7eb97174771",
+  "selekcja.html": "3a7f5431bd62a048fafac022f9b1d74767ce8a6fd04b9d7bfe2f51f964ad7942"
  },
- "notes": "Dane zdjęcia pod nazwą pliku: ISO, czas, przysłona, ogniskowa i obiektyw.\nSkróty klawiszowe schowane pod przyciskiem „?” (albo klawisz ?) – zdjęcie jest całkowicie odsłonięte.\nDokładniejszy czas zdjęć z Canonów (lepsze układanie serii)."
+ "notes": "Lupa 100%: klawisz Z albo kliknięcie w zdjęcie, ruch myszy przesuwa powiększenie (przy Canonach pełna rozdzielczość).\nPorównanie dwóch zdjęć: klawisz C, lupa powiększa oba w tym samym miejscu.\nPrzy eksporcie: pole „Wszystkie zdjęcia z wesela są na dysku…”, zapisywane w historii."
 }
