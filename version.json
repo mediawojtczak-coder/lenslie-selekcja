@@ -1,0 +1,8 @@
+{
+ "version": "0.2",
+ "files": {
+  "selekcja.py": "f831512050328655360761b837534aba14d49f04ed9b93b9e0aa9bb7a9674e2e",
+  "selekcja.html": "336fd59f51d0e201ab3d10cde1ea111eed9a6f0186b70797dc75d9b41a060378"
+ },
+ "notes": "Automatyczne aktualizacje: program sam pobiera nowe wersje przy starcie.\nNumer wersji widoczny obok nazwy wesela."
+}

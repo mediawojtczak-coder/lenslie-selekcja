@@ -1,0 +1,498 @@
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["pillow", "pywebview; sys_platform == 'darwin'"]
+# ///
+"""Lenslie Selekcja – szybki program do selekcji zdjęć ślubnych.
+
+Uruchom: uv run --script selekcja.py   (albo dwuklik na „Lenslie Selekcja.command”)
+Oryginalnych RAW-ów nigdy nie zmienia. Decyzje zapisuje od razu w plikach .xmp obok RAW-ów.
+"""
+import io, os, re, sys, json, time, struct, hashlib, shutil, threading, subprocess, webbrowser
+from datetime import datetime
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs, unquote
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image, ImageOps
+
+VERSION = "0.2"
+REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
+UPDATE_FILES = ("selekcja.py", "selekcja.html")
+HERE = os.path.dirname(os.path.abspath(__file__))
+if sys.platform == "darwin":
+    SUPPORT = os.path.expanduser("~/Library/Application Support/Lenslie Selekcja")
+    CACHE = os.path.expanduser("~/Library/Caches/Lenslie Selekcja")
+else:
+    SUPPORT = os.path.expanduser("~/.lenslie-selekcja"); CACHE = os.path.join(SUPPORT, "cache")
+os.makedirs(SUPPORT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
+HISTORY = os.path.join(SUPPORT, "historia.json")
+RAW_EXT = (".cr3", ".cr2", ".arw", ".nef", ".raf", ".dng", ".orf", ".rw2")
+PICK_LABELS = ("Green", "Red")      # zielony = wybór Lindy; czerwony = wybór ze starego Photo Mechanic
+SERIES_GAP = 2.0                    # zdjęcia co najwyżej 2 s od siebie (po synchronizacji) = jedna seria
+
+def log(*a):
+    with open(os.path.join(SUPPORT, "log.txt"), "a") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(map(str, a)) + "\n")
+
+def atomic_write(path, data):
+    """Bezpieczny zapis: najpierw plik tymczasowy obok, potem podmiana. Przerwa w zasilaniu zostawia starą, całą wersję."""
+    tmp = f"{path}.{os.getpid()}-{threading.get_ident()}.lstmp"
+    with open(tmp, "wb") as f:
+        f.write(data if isinstance(data, bytes) else data.encode("utf-8")); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+# ---------- automatyczne aktualizacje ----------
+def _v(x): return tuple(int(p) for p in re.findall(r"\d+", str(x)))
+
+def update_check():
+    """Przy starcie: jeśli na GitHubie jest nowsza wersja, pobiera ją (sprawdzając sumy kontrolne) i podmienia pliki.
+    Bez internetu albo przy jakimkolwiek błędzie program po prostu startuje na obecnej wersji."""
+    import urllib.request
+    try:
+        get = lambda name: urllib.request.urlopen(urllib.request.Request(REPO_RAW + name + f"?t={int(time.time())}", headers={"Cache-Control": "no-cache"}), timeout=5).read()
+        info = json.loads(get("version.json"))
+        if _v(info["version"]) <= _v(VERSION): return False
+        new = {}
+        for name, sha in info["files"].items():
+            if name not in UPDATE_FILES: continue
+            data = get(name)
+            if hashlib.sha256(data).hexdigest() != sha: log("aktualizacja: zła suma kontrolna", name); return False
+            new[name] = data
+        for name, data in new.items(): atomic_write(os.path.join(HERE, name), data)
+        atomic_write(os.path.join(SUPPORT, "aktualizacja.json"), json.dumps({"z": VERSION, "na": info["version"], "co": info.get("notes", "")}, ensure_ascii=False))
+        log("zaktualizowano", VERSION, "->", info["version"])
+        return True
+    except Exception as e:
+        log("aktualizacja niedostępna:", repr(e)); return False
+
+def update_notice():
+    p = os.path.join(SUPPORT, "aktualizacja.json")
+    if not os.path.exists(p): return None
+    try: d = json.load(open(p))
+    except Exception: d = None
+    try: os.remove(p)
+    except Exception: pass
+    return d
+
+# ---------- odczyt RAW: metadane i osadzony podgląd ----------
+def _tiff(d, off):
+    bo = "<" if d[off:off + 2] == b"II" else ">"
+    u16 = lambda p: struct.unpack(bo + "H", d[off + p:off + p + 2])[0]
+    u32 = lambda p: struct.unpack(bo + "I", d[off + p:off + p + 4])[0]
+    out = {}
+    def ifd(p, depth=0):
+        if p <= 0 or off + p + 2 > len(d) or depth > 2: return
+        n = u16(p)
+        if n > 400: return
+        for k in range(n):
+            e = p + 2 + 12 * k
+            if off + e + 12 > len(d): return
+            tag, typ, cnt = u16(e), u16(e + 2), u32(e + 4)
+            if typ == 3 and cnt == 1: val = u16(e + 8)
+            elif typ == 4 and cnt == 1: val = u32(e + 8)
+            elif typ == 2:
+                vo = e + 8 if cnt <= 4 else u32(e + 8)
+                val = d[off + vo:off + vo + cnt].split(b"\0")[0].decode("latin1", "ignore")
+            else: val = None
+            if tag == 0x8769 and val: ifd(val, depth + 1)
+            elif val is not None and tag not in out: out[tag] = val
+    try: ifd(u32(4))
+    except Exception: pass
+    return out
+
+def raw_meta(path):
+    tags = {}
+    for size in (131072, 1_500_000):
+        with open(path, "rb") as f: d = f.read(size)
+        for m in re.finditer(rb"II\*\x00|MM\x00\*", d):
+            for k, v in _tiff(d, m.start()).items(): tags.setdefault(k, v)
+            if 0x9003 in tags and 0x0112 in tags: break
+        if 0x9003 in tags: break
+    t = None
+    try:
+        t = datetime.strptime(str(tags.get(0x9003) or tags.get(0x0132)), "%Y:%m:%d %H:%M:%S").timestamp()
+        sub = str(tags.get(0x9291, "")).strip()
+        if sub.isdigit(): t += float("0." + sub)
+    except Exception:
+        t = os.stat(path).st_mtime
+    return {"t": t, "orient": int(tags.get(0x0112, 1) or 1), "model": str(tags.get(0x0110, "")).strip()}
+
+def raw_preview(path):
+    """Podgląd JPG zapisany przez aparat w RAW-ie (jak w Photo Mechanic) – bez przekodowania, gdy się da."""
+    for size in (1_000_000, 3_000_000):
+        with open(path, "rb") as f: d = f.read(size)
+        best = None
+        for m in re.finditer(b"\xff\xd8\xff", d):
+            try:
+                b = io.BytesIO(d[m.start():]); im = Image.open(b); w = im.size[0]
+                if 1000 <= w <= 2600 and (best is None or w > best[0]):
+                    im.load(); raw = d[m.start():m.start() + b.tell()]
+                    end = raw.rfind(b"\xff\xd9"); best = (w, raw[:end + 2] if end > 0 else raw)
+            except Exception: pass
+        if best: return best[1]
+    with open(path, "rb") as f: d = f.read(40_000_000)
+    for m in re.finditer(b"\xff\xd8\xff", d):
+        try:
+            im = Image.open(io.BytesIO(d[m.start():]))
+            if im.size[0] > 2600:
+                im.draft("RGB", (2048, 2048)); im = im.convert("RGB"); im.thumbnail((2048, 2048))
+                o = io.BytesIO(); im.save(o, "JPEG", quality=88); return o.getvalue()
+        except Exception: pass
+    return None
+
+ORIENT = {3: Image.Transpose.ROTATE_180, 6: Image.Transpose.ROTATE_270, 8: Image.Transpose.ROTATE_90}
+
+# ---------- XMP ----------
+XMP_NEW = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Lenslie Selekcja {v}">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+   xmp:Label="{label}">
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+"""
+
+XMPS = {}   # ścieżka RAW bez rozszerzenia -> istniejący plik .xmp (z jednego przejścia po folderze)
+def xmp_path(raw):
+    base = os.path.splitext(raw)[0]
+    if base in XMPS: return XMPS[base]
+    return base + (".XMP" if raw[-4:].isupper() else ".xmp")
+
+def xmp_label(raw):
+    p = xmp_path(raw)
+    if os.path.splitext(raw)[0] not in XMPS: return ""
+    try:
+        m = re.search(r'xmp:Label\s*=\s*"([^"]*)"', open(p, errors="ignore").read())
+        if not m:
+            m = re.search(r"<xmp:Label>([^<]*)</xmp:Label>", open(p, errors="ignore").read())
+        return m.group(1) if m else ""
+    except Exception: return ""
+
+def xmp_set_label(raw, label):
+    """Ustawia xmp:Label (Green = wybrane, "" = bez wyboru). Reszta pliku (np. z Photo Mechanic) zostaje bez zmian."""
+    p = xmp_path(raw)
+    if os.path.exists(p):
+        s = open(p, encoding="utf-8", errors="ignore").read()
+        if re.search(r'xmp:Label\s*=\s*"[^"]*"', s):
+            s = re.sub(r'xmp:Label\s*=\s*"[^"]*"', f'xmp:Label="{label}"', s, count=1)
+        elif re.search(r"<xmp:Label>[^<]*</xmp:Label>", s):
+            s = re.sub(r"<xmp:Label>[^<]*</xmp:Label>", f"<xmp:Label>{label}</xmp:Label>", s, count=1)
+        else:
+            if "xmlns:xmp=" not in s:
+                s = s.replace("<rdf:Description ", '<rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/" ', 1)
+            s = re.sub(r"(<rdf:Description\b)", rf'\1 xmp:Label="{label}"', s, count=1)
+        # kolor Photo Mechanic zgodny z naszym wyborem (żeby PM nie pokazywał starego czerwonego)
+        pm = {"Red": "1", "Green": "4"}.get(label, "0")
+        s = re.sub(r'photomechanic:ColorClass\s*=\s*"[^"]*"', f'photomechanic:ColorClass="{pm}"', s)
+    else:
+        if not label: return
+        s = XMP_NEW.format(v=VERSION, label=label)
+    atomic_write(p, s); XMPS[os.path.splitext(raw)[0]] = p
+
+# ---------- sesja (jedno wesele) ----------
+class Session:
+    def __init__(self, folder):
+        self.folder = os.path.abspath(folder)
+        self.key = hashlib.sha1(self.folder.encode()).hexdigest()[:16]
+        self.cache = os.path.join(CACHE, self.key); os.makedirs(os.path.join(self.cache, "big"), exist_ok=True)
+        os.makedirs(os.path.join(self.cache, "th"), exist_ok=True)
+        self.state_path = os.path.join(SUPPORT, f"sesja-{self.key}.json")
+        self.lock = threading.RLock()
+        files = []
+        for r, ds, fs in os.walk(self.folder):
+            ds[:] = [d for d in ds if not d.startswith(".")]
+            for f in fs:
+                if f.startswith("._"): continue
+                if f.lower().endswith(RAW_EXT): files.append(os.path.join(r, f))
+                elif f.lower().endswith(".xmp"): XMPS[os.path.join(r, os.path.splitext(f)[0])] = os.path.join(r, f)
+        files.sort()
+        self.files = files
+        self.names = [os.path.relpath(f, self.folder) for f in files]
+        st = {}
+        if os.path.exists(self.state_path):
+            try: st = json.load(open(self.state_path))
+            except Exception: st = {}
+        self.seen = set(st.get("seen", [])); self.pos_name = st.get("pos")
+        self.offsets = st.get("offsets", {}); self.undo = st.get("undo", [])[-500:]
+        self.work = float(st.get("work", 0)); self.last_act = 0; self.started = st.get("started") or time.time()
+        self.meta = [None] * len(files); self.label = [None] * len(files)
+        mcache = os.path.join(self.cache, "meta.json")
+        self.mcache = json.load(open(mcache)) if os.path.exists(mcache) else {}
+        self.meta_done = 0; self.prev_done = 0; self.order = list(range(len(files)))
+        self.pool = ThreadPoolExecutor(max(2, (os.cpu_count() or 4) - 2)); self.io = ThreadPoolExecutor(8)
+        self.times = {i: 0 for i in range(len(files))}
+        for i, f in enumerate(files): self.label[i] = xmp_label(f)
+        self.want = []
+        threading.Thread(target=self._scan, daemon=True).start()
+
+    def save_state(self):
+        with self.lock:
+            st = {"folder": self.folder, "seen": sorted(self.seen), "pos": self.pos_name, "offsets": self.offsets,
+                  "undo": self.undo[-500:], "work": self.work, "started": self.started}
+        atomic_write(self.state_path, json.dumps(st))
+
+    def _scan(self):
+        t0 = time.time()
+        def one(i):
+            f = self.files[i]; st = os.stat(f); k = f"{self.names[i]}|{st.st_size}|{int(st.st_mtime)}"
+            m = self.mcache.get(k)
+            if not m:
+                m = raw_meta(f); m["cam"] = (m["model"] or "Aparat") + " · " + os.path.basename(f)[:4].upper()
+                self.mcache[k] = m
+            self.meta[i] = m; self.meta_count += 1
+        self.meta_count = 0
+        threading.Thread(target=self._previews, daemon=True).start()
+        list(self.io.map(one, range(len(self.files))))
+        self.meta_done = len(self.files)
+        try: atomic_write(os.path.join(self.cache, "meta.json"), json.dumps(self.mcache))
+        except Exception: pass
+        self.reorder()
+        log("skan", self.folder, len(self.files), "zdjęć", round(time.time() - t0, 1), "s")
+
+    def reorder(self):
+        with self.lock:
+            def t(i):
+                m = self.meta[i]; return (m["t"] + float(self.offsets.get(m["cam"], 0))) if m else 0
+            self.order = sorted(range(len(self.files)), key=lambda i: (t(i), self.names[i]))
+            self.times = {i: t(i) for i in self.order}
+
+    def cached(self, i, kind):
+        return os.path.join(self.cache, kind, re.sub(r"[/\\]", "_", self.names[i]) + ".jpg")
+
+    def make_preview(self, i):
+        big, th = self.cached(i, "big"), self.cached(i, "th")
+        if os.path.exists(big) and os.path.exists(th): return True
+        try:
+            b = raw_preview(self.files[i])
+            if not b: return False
+            o = (self.meta[i] or raw_meta(self.files[i])).get("orient", 1)
+            im = Image.open(io.BytesIO(b))
+            if o in ORIENT:
+                im = im.convert("RGB").transpose(ORIENT[o]); bb = io.BytesIO(); im.save(bb, "JPEG", quality=88); b = bb.getvalue()
+            atomic_write(big, b)
+            t = im.convert("RGB"); t.draft("RGB", (400, 400)); t.thumbnail((360, 360)); tb = io.BytesIO(); t.save(tb, "JPEG", quality=78)
+            atomic_write(th, tb.getvalue())
+            return True
+        except Exception as e:
+            log("podgląd błąd", self.names[i], repr(e)); return False
+
+    def _previews(self):
+        """Podglądy w tle: najpierw okolice miejsca, w którym jest Linda, potem reszta po kolei."""
+        done = set(i for i in range(len(self.files)) if os.path.exists(self.cached(i, "big")) and os.path.exists(self.cached(i, "th")))
+        self.prev_done = len(done)
+        while len(done) < len(self.files):
+            with self.lock:
+                order = list(self.order)
+                pos = order.index(self.pos_index()) if self.pos_name else 0
+                self.order_ = order
+                ring = order[pos:pos + 60] + order[max(0, pos - 10):pos]
+                todo = [i for i in ring if i not in done] or [i for i in order if i not in done]
+            batch = todo[:24]
+            for i, ok in zip(batch, self.pool.map(self.make_preview, batch)):
+                done.add(i)
+            self.prev_done = len(done)
+        log("podglądy gotowe", len(done))
+
+    def pos_index(self):
+        if self.pos_name in self.names: return self.names.index(self.pos_name)
+        return self.order[0] if self.order else 0
+
+    def series(self):
+        """Serie: kolejne zdjęcia (po synchronizacji czasu) co najwyżej SERIES_GAP s od siebie."""
+        out, cur = [], []
+        for i in self.order:
+            if cur and self.times[i] - self.times[cur[-1]] <= SERIES_GAP: cur.append(i)
+            else:
+                if len(cur) >= 3: out.append(cur)
+                cur = [i]
+        if len(cur) >= 3: out.append(cur)
+        return out
+
+    def activity(self):
+        now = time.time()
+        if self.last_act and now - self.last_act < 120: self.work += now - self.last_act
+        self.last_act = now
+
+    def snapshot(self):
+        with self.lock:
+            ser = self.series() if self.meta_done == len(self.files) else []
+            sid = {}
+            for k, s in enumerate(ser):
+                for i in s: sid[i] = k
+            photos = [{"i": i, "n": os.path.basename(self.names[i]), "cam": (self.meta[i] or {}).get("cam", ""),
+                       "t": round(self.times.get(i, 0), 2) if self.meta_done == len(self.files) else 0,
+                       "pick": self.label[i] in PICK_LABELS, "seen": self.names[i] in self.seen, "s": sid.get(i, -1)}
+                      for i in self.order]
+            cams = {}
+            for m in self.meta:
+                if m: cams[m["cam"]] = cams.get(m["cam"], 0) + 1
+            return {"folder": self.folder, "name": os.path.basename(self.folder.rstrip("/")), "photos": photos,
+                    "ready": self.meta_done == len(self.files), "meta": getattr(self, "meta_count", 0), "previews": self.prev_done, "total": len(self.files),
+                    "pos": self.pos_name, "cams": cams, "offsets": self.offsets, "work": round(self.work),
+                    "series": len(ser)}
+
+    def mark(self, i, pick):
+        with self.lock:
+            old = self.label[i] or ""
+            new = "Green" if pick else ""
+            if (old in PICK_LABELS) == pick: return
+            xmp_set_label(self.files[i], new)
+            self.label[i] = new; self.undo.append([self.names[i], old]); self.activity()
+        self.save_state()
+
+    def do_undo(self):
+        with self.lock:
+            if not self.undo: return None
+            name, old = self.undo.pop(); i = self.names.index(name)
+            xmp_set_label(self.files[i], old); self.label[i] = old
+        self.save_state(); return i
+
+    def set_seen(self, idx, pos=None):
+        with self.lock:
+            for i in idx: self.seen.add(self.names[i])
+            if pos is not None: self.pos_name = self.names[pos]
+            self.activity()
+        self.save_state()
+
+# ---------- eksport ----------
+EXPORT = {"running": False}
+
+def disks():
+    out = []
+    roots = ["/Volumes/" + d for d in sorted(os.listdir("/Volumes"))] if os.path.isdir("/Volumes") else []
+    if not roots: roots = [os.path.expanduser("~")]
+    for r in roots:
+        try:
+            if not os.path.isdir(r) or os.path.islink(r): continue
+            u = shutil.disk_usage(r); out.append({"path": r, "name": os.path.basename(r) or r, "free": u.free, "total": u.total})
+        except Exception: pass
+    return out
+
+def export(sess, dest, who):
+    EXPORT.update(running=True, done=0, total=0, bytes=0, error=None, dest=dest, files=[])
+    try:
+        idx = [i for i in sess.order if sess.label[i] in PICK_LABELS]
+        EXPORT["total"] = len(idx); os.makedirs(dest, exist_ok=True); bad = []
+        for i in idx:
+            src = sess.files[i]; tgt = os.path.join(dest, os.path.basename(src))
+            for s, t in [(src, tgt)] + ([(xmp_path(src), os.path.splitext(tgt)[0] + os.path.splitext(xmp_path(src))[1])] if os.path.exists(xmp_path(src)) else []):
+                shutil.copy2(s, t + ".lstmp"); os.replace(t + ".lstmp", t)
+                if os.path.getsize(s) != os.path.getsize(t): bad.append(os.path.basename(s))
+                EXPORT["bytes"] += os.path.getsize(t)
+            EXPORT["done"] += 1
+        EXPORT["bad"] = bad
+        h = json.load(open(HISTORY)) if os.path.exists(HISTORY) else []
+        disk = dest.split("/")[2] if dest.startswith("/Volumes/") else "Ten Mac"
+        h.insert(0, {"date": time.strftime("%Y-%m-%d %H:%M"), "wesele": os.path.basename(sess.folder.rstrip("/")),
+                     "kto": who, "wybrane": len(idx), "wszystkie": len(sess.files), "dysk": disk, "folder": dest,
+                     "zrodlo": sess.folder, "czas": round(sess.work), "bledy": len(bad)})
+        atomic_write(HISTORY, json.dumps(h, ensure_ascii=False, indent=1))
+        log("eksport", dest, len(idx), "zdjęć, błędów", len(bad))
+    except Exception as e:
+        EXPORT["error"] = str(e); log("eksport BŁĄD", repr(e))
+    EXPORT["running"] = False
+
+# ---------- serwer ----------
+SESS = {"s": None}
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body, ctype="application/json", cache=False):
+        if isinstance(body, (dict, list)): body = json.dumps(body, ensure_ascii=False).encode()
+        elif isinstance(body, str): body = body.encode()
+        self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=86400" if cache else "no-store"); self.end_headers(); self.wfile.write(body)
+    def body(self):
+        n = int(self.headers.get("Content-Length", 0) or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+    def do_GET(self):
+        u = urlparse(self.path); q = parse_qs(u.query); s = SESS["s"]
+        if u.path in ("/", "/index.html"):
+            return self.send(200, open(os.path.join(HERE, "selekcja.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path == "/api/state":
+            d = s.snapshot() if s else {"photos": None}
+            d["version"] = VERSION
+            if "upd" not in UPD: UPD["upd"] = update_notice()
+            if UPD["upd"] and not UPD.get("shown"): d["updated"] = UPD["upd"]; UPD["shown"] = True
+            return self.send(200, d)
+        if u.path == "/api/progress":
+            return self.send(200, {"previews": s.prev_done if s else 0, "total": len(s.files) if s else 0, "ready": bool(s and s.meta_done == len(s.files)), "meta": getattr(s, "meta_count", 0) if s else 0})
+        if u.path.startswith("/img/"):
+            kind, i = u.path.split("/")[2], int(u.path.split("/")[3])
+            if not s or i >= len(s.files): return self.send(404, "")
+            p = s.cached(i, "th" if kind == "th" else "big")
+            if not os.path.exists(p): s.make_preview(i)
+            if os.path.exists(p): return self.send(200, open(p, "rb").read(), "image/jpeg", cache=True)
+            return self.send(404, "")
+        if u.path == "/api/disks": return self.send(200, disks())
+        if u.path == "/api/export": return self.send(200, EXPORT)
+        if u.path == "/api/history":
+            return self.send(200, json.load(open(HISTORY)) if os.path.exists(HISTORY) else [])
+        if u.path == "/api/ls":
+            p = unquote(q.get("p", [""])[0]) or ("/Volumes" if os.path.isdir("/Volumes") else os.path.expanduser("~"))
+            try:
+                ds = sorted([d for d in os.listdir(p) if os.path.isdir(os.path.join(p, d)) and not d.startswith((".", "$"))], key=str.lower)
+                nraw = sum(1 for f in os.listdir(p) if f.lower().endswith(RAW_EXT) and not f.startswith("._"))
+            except Exception as e: return self.send(200, {"p": p, "dirs": [], "raw": 0, "error": str(e)})
+            return self.send(200, {"p": p, "parent": os.path.dirname(p.rstrip("/")) or "/", "dirs": ds, "raw": nraw})
+        return self.send(404, "")
+    def do_POST(self):
+        u = urlparse(self.path); b = self.body(); s = SESS["s"]
+        if u.path == "/api/open":
+            f = b.get("folder", "")
+            if not os.path.isdir(f): return self.send(400, {"error": "Nie ma takiego folderu."})
+            SESS["s"] = Session(f); return self.send(200, {"ok": True, "total": len(SESS["s"].files)})
+        if u.path == "/api/pick_folder":
+            w = WIN.get("w")
+            if w:
+                import webview
+                r = w.create_file_dialog(webview.FOLDER_DIALOG)
+                return self.send(200, {"folder": r[0] if r else ""})
+            return self.send(200, {"folder": ""})
+        if not s: return self.send(400, {"error": "Najpierw otwórz folder."})
+        if u.path == "/api/mark":
+            s.mark(int(b["i"]), bool(b["pick"])); return self.send(200, {"ok": True})
+        if u.path == "/api/undo":
+            i = s.do_undo(); return self.send(200, {"i": i, "pick": (s.label[i] in PICK_LABELS) if i is not None else None})
+        if u.path == "/api/seen":
+            s.set_seen([int(x) for x in b.get("idx", [])], b.get("pos")); return self.send(200, {"ok": True})
+        if u.path == "/api/offsets":
+            with s.lock: s.offsets = {k: float(v) for k, v in b.get("offsets", {}).items()}
+            s.reorder(); s.save_state(); return self.send(200, {"ok": True})
+        if u.path == "/api/export":
+            if EXPORT.get("running"): return self.send(400, {"error": "Eksport już trwa."})
+            dest = os.path.join(b["disk"], b["folder"].strip().replace("/", "-"))
+            threading.Thread(target=export, args=(s, dest, b.get("who", "Linda")), daemon=True).start()
+            return self.send(200, {"ok": True, "dest": dest})
+        if u.path == "/api/reveal":
+            p = b.get("path", "")
+            if sys.platform == "darwin" and os.path.exists(p): subprocess.Popen(["open", p])
+            return self.send(200, {"ok": True})
+        return self.send(404, "")
+
+WIN = {}
+UPD = {}
+
+def main():
+    if not os.environ.get("LS_NO_UPDATE") and update_check():
+        # nowa wersja pobrana – uruchom ją od razu (launcher „.command” ponownie uruchamia uv po kodzie 75)
+        if os.environ.get("LS_LAUNCHER"): sys.exit(75)
+        os.execv(sys.executable, [sys.executable, os.path.join(HERE, "selekcja.py")] + sys.argv[1:])
+    port = int(os.environ.get("LS_PORT", "0"))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H); url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log("start", VERSION, url)
+    if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]): SESS["s"] = Session(sys.argv[1])
+    if os.environ.get("LS_HEADLESS"):
+        print(url, flush=True)
+        while True: time.sleep(3600)
+    try:
+        import webview
+        WIN["w"] = webview.create_window("Lenslie Selekcja", url, width=1440, height=920, min_size=(1000, 700), background_color="#0f0f11")
+        webview.start()
+    except Exception as e:
+        log("okno niedostępne, otwieram przeglądarkę", repr(e)); webbrowser.open(url)
+        while True: time.sleep(3600)
+
+if __name__ == "__main__":
+    main()
