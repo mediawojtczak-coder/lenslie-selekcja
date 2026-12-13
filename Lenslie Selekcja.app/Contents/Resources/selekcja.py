@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.7"
+VERSION = "0.8"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +25,7 @@ else:
     SUPPORT = os.path.expanduser("~/.lenslie-selekcja"); CACHE = os.path.join(SUPPORT, "cache")
 os.makedirs(SUPPORT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
 HISTORY = os.path.join(SUPPORT, "historia.json")
+CODE = os.path.join(SUPPORT, "kod")   # tu trafiają pobrane nowe wersje, gdy folderu programu nie da się zapisać
 RAW_EXT = (".cr3", ".cr2", ".arw", ".nef", ".raf", ".dng", ".orf", ".rw2")
 PICK_LABELS = ("Green", "Red")      # zielony = wybór Lindy; czerwony = wybór ze starego Photo Mechanic
 SERIES_GAP = 2.0                    # zdjęcia co najwyżej 2 s od siebie (po synchronizacji) = jedna seria
@@ -65,12 +66,49 @@ def update_check():
             data = get(name)
             if hashlib.sha256(data).hexdigest() != sha: log("aktualizacja: zła suma kontrolna", name); return False
             new[name] = data
-        for name, data in new.items(): atomic_write(os.path.join(HERE, name), data)
+        try:
+            for name, data in new.items(): atomic_write(os.path.join(HERE, name), data)
+            target = HERE
+        except OSError:
+            # aplikacja tylko do odczytu (np. uruchomiona z Pobranych) – nowa wersja do Application Support
+            os.makedirs(CODE, exist_ok=True)
+            for name, data in new.items(): atomic_write(os.path.join(CODE, name), data)
+            target = CODE
+        UPD_TARGET["dir"] = target
         atomic_write(os.path.join(SUPPORT, "aktualizacja.json"), json.dumps({"z": VERSION, "na": info["version"], "co": info.get("notes", "")}, ensure_ascii=False))
         log("zaktualizowano", VERSION, "->", info["version"])
         return True
     except Exception as e:
         log("aktualizacja niedostępna:", repr(e)); return False
+
+UPD_TARGET = {"dir": None}
+
+def remote_version():
+    import urllib.request
+    try:
+        u = "https://api.github.com/repos/mediawojtczak-coder/lenslie-selekcja/contents/version.json?ref=main"
+        return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "LenslieSelekcja"}), timeout=6).read())["version"]
+    except Exception:
+        return None
+
+def code_version(path):
+    try:
+        m = re.search(r'^VERSION = "([^"]+)"', open(path, encoding="utf-8").read(), re.M); return m.group(1) if m else "0"
+    except Exception: return "0"
+
+def restart():
+    py = os.path.join(UPD_TARGET["dir"] or HERE, "selekcja.py")
+    if os.environ.get("LS_LAUNCHER") and (UPD_TARGET["dir"] or HERE) == HERE: os._exit(75)
+    os.execv(sys.executable, [sys.executable, py] + sys.argv[1:])
+
+def watch_updates():
+    """W trakcie pracy co 30 min sprawdza, czy jest nowa wersja (pokazuje pasek w programie)."""
+    while True:
+        time.sleep(1800)
+        v = remote_version()
+        if v and _v(v) > _v(VERSION): NEWVER["v"] = v
+
+NEWVER = {"v": None}
 
 def update_notice():
     p = os.path.join(SUPPORT, "aktualizacja.json")
@@ -423,7 +461,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, open(os.path.join(HERE, "selekcja.html"), "rb").read(), "text/html; charset=utf-8")
         if u.path == "/api/state":
             d = s.snapshot() if s else {"photos": None}
-            d["version"] = VERSION
+            d["version"] = VERSION; d["newver"] = NEWVER["v"]
             if "upd" not in UPD: UPD["upd"] = update_notice()
             if UPD["upd"] and not UPD.get("shown"): d["updated"] = UPD["upd"]; UPD["shown"] = True
             return self.send(200, d)
@@ -476,6 +514,13 @@ class H(BaseHTTPRequestHandler):
             dest = os.path.join(b["disk"], b["folder"].strip().replace("/", "-"))
             threading.Thread(target=export, args=(s, dest, b.get("who", "Linda")), daemon=True).start()
             return self.send(200, {"ok": True, "dest": dest})
+        if u.path == "/api/restart":
+            self.send(200, {"ok": True})
+            def go():
+                time.sleep(0.5)
+                if update_check() or UPD_TARGET["dir"]: pass
+                restart()
+            threading.Thread(target=go, daemon=True).start(); return
         if u.path == "/api/reveal":
             p = b.get("path", "")
             if sys.platform == "darwin" and os.path.exists(p): subprocess.Popen(["open", p])
@@ -486,13 +531,20 @@ WIN = {}
 UPD = {}
 
 def main():
+    # nowsza wersja pobrana wcześniej do Application Support – uruchom ją
+    alt = os.path.join(CODE, "selekcja.py")
+    if os.path.abspath(HERE) != os.path.abspath(CODE) and os.path.exists(alt) and _v(code_version(alt)) > _v(VERSION):
+        os.execv(sys.executable, [sys.executable, alt] + sys.argv[1:])
     if not os.environ.get("LS_NO_UPDATE") and update_check():
+        if UPD_TARGET["dir"] and UPD_TARGET["dir"] != HERE:
+            os.execv(sys.executable, [sys.executable, os.path.join(UPD_TARGET["dir"], "selekcja.py")] + sys.argv[1:])
         # nowa wersja pobrana – uruchom ją od razu (launcher „.command” ponownie uruchamia uv po kodzie 75)
         if os.environ.get("LS_LAUNCHER"): sys.exit(75)
         os.execv(sys.executable, [sys.executable, os.path.join(HERE, "selekcja.py")] + sys.argv[1:])
     port = int(os.environ.get("LS_PORT", "0"))
     srv = ThreadingHTTPServer(("127.0.0.1", port), H); url = f"http://127.0.0.1:{srv.server_address[1]}/"
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if not os.environ.get("LS_NO_UPDATE"): threading.Thread(target=watch_updates, daemon=True).start()
     log("start", VERSION, url)
     if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]): SESS["s"] = Session(sys.argv[1])
     if os.environ.get("LS_HEADLESS"):
@@ -511,7 +563,7 @@ def main():
             # ikona programu w Docku (zamiast ikony Pythona)
             try:
                 from AppKit import NSApplication, NSImage
-                ic = os.path.join(HERE, "AppIcon.icns")
+                ic = next((c for c in (os.path.join(HERE, "AppIcon.icns"), os.path.join(os.getcwd(), "AppIcon.icns")) if os.path.exists(c)), "")
                 if os.path.exists(ic): NSApplication.sharedApplication().setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(ic))
             except Exception as e: log("ikona:", repr(e))
         webview.start(set_icon)

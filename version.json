@@ -1,8 +1,8 @@
 {
- "version": "0.7",
+ "version": "0.8",
  "files": {
-  "selekcja.py": "6904a4a2d056ce575719b4cf420e3b306539f2f67ce59b5f19add14bb808a068",
-  "selekcja.html": "06440ea84bc9d290eb05f8bce45a1bc21a5e0832a54aee730815a0b7e8d2560a"
+  "selekcja.py": "8ffb2ba5653ea92c2617c3c9cf03af7a8be2548fafb997348c27028a1e19061b",
+  "selekcja.html": "9bfc1e68def796d454e4865277e2c58d24fc7070892ebddc662a79f81219b443"
  },
- "notes": "Eksport także na Biurko tego Maca (nowa pozycja na liście dysków)."
+ "notes": "Aktualizacje działają zawsze, także gdy program jest uruchomiony z Pobranych.\nProgram sprawdza nowe wersje także w trakcie pracy i pokazuje pasek „Jest nowa wersja”."
 }

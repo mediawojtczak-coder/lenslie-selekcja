@@ -82,6 +82,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
 
 <div class="modal" id="m"><div class="box" id="mb"></div></div>
 <div id="toast" class="cap"></div>
+<div id="newv" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;display:none" class="cap"><span id="newvt"></span><button class="pri" id="newvb" style="padding:4px 12px">Uruchom ponownie</button></div>
 
 <script>
 const $=s=>document.querySelector(s);let S=null,P=[],cur=0,filt=false,byI={},seenQ=new Set(),seenT=null,serOpen=null,serHov=0;
@@ -107,6 +108,9 @@ async function load(first){S=await api('/api/state');
    $('#rY').onclick=()=>{closeM();show();};$('#rS').onclick=()=>{cur=0;closeM();show();};}else cur=0;}
  wasReady=S.ready;show();poll();}
 let wasReady=null;
+async function verPoll(){try{const s=await api('/api/state');if(s.newver){$('#newvt').textContent='Jest nowa wersja '+s.newver;$('#newv').style.display='inline-flex';}}catch(e){}setTimeout(verPoll,600000);}
+setTimeout(verPoll,60000);
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='newvb'){api('/api/restart',{});$('#newvt').textContent='Uruchamiam nową wersję…';}});
 async function poll(){const r=await api('/api/progress');const a=[];
  if(!r.ready)a.push(`Układam według czasu ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`Podglądy ${r.previews} / ${r.total}`);
  $('#cPrev').textContent=a.join(' · ');$('#cPrev').style.display=a.length?'':'none';
