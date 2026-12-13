@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Lenslie Selekcja</title>
+<style>
+:root{--bg:#0f0f11;--p1:#18181b;--p2:#232327;--p3:#2e2e33;--tx:#f2f2f2;--mu:#8e8e93;--gr:#5DCAA5;--grd:#04342C;--bl:#378ADD;--rd:#E24B4A;--am:#EF9F27}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;background:var(--p2);border:none;border-radius:999px;padding:7px 14px;cursor:pointer}
+button:hover{background:var(--p3)}button.pri{background:var(--tx);color:var(--bg);font-weight:600}button.pri:hover{background:#d7d7d7}
+button:disabled{opacity:.4;cursor:default}
+.cap{background:rgba(24,24,27,.86);border-radius:999px;padding:6px 12px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+#app{display:grid;grid-template-rows:auto 1fr auto auto;height:100%}
+#top{display:flex;align-items:center;gap:12px;padding:12px 16px}
+#title{flex:1;min-width:0}#title b{font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#title span{color:var(--mu)}
+.tiles{display:flex;gap:8px}
+.tile{background:var(--p1);border-radius:12px;padding:6px 12px;border:1.5px solid transparent;text-align:left;min-width:118px;cursor:pointer}
+.tile .n{font-size:17px;font-weight:600}.tile .l{color:var(--mu);font-size:11px;display:flex;gap:5px;align-items:center}
+.tile.on{border-color:var(--gr)}.tile.off{opacity:.35;cursor:default}
+#stage{position:relative;margin:0 16px;border-radius:16px;overflow:hidden;background:#000;min-height:0}
+#big{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#ring{position:absolute;inset:0;border-radius:16px;pointer-events:none}
+.ov{position:absolute;display:flex;gap:8px}
+#strip{height:92px;margin:12px 16px 6px;position:relative;overflow:hidden}
+#strip .th{position:absolute;top:4px;height:76px;border-radius:7px;overflow:hidden;cursor:pointer;background:var(--p1)}
+#strip .th img{width:100%;height:100%;object-fit:cover;display:block}
+#strip .th .r{position:absolute;inset:0;border-radius:7px}
+#strip .th .sn{position:absolute;bottom:3px;right:3px;width:7px;height:7px;border-radius:50%}
+#strip .th.cur{outline:2px solid #fff;outline-offset:2px}
+#map{height:14px;margin:0 16px 12px;position:relative;cursor:pointer}
+#map canvas{width:100%;height:100%;display:block;border-radius:4px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10}
+.box{background:var(--p1);border-radius:18px;padding:20px 22px;min-width:440px;max-width:860px;max-height:86vh;overflow:auto}
+.box h2{margin:0 0 4px;font-size:17px}.box p{color:var(--mu);margin:4px 0 14px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:var(--p2);margin-bottom:6px;cursor:pointer}
+.row.on{outline:1.5px solid var(--gr)}
+input[type=text],input[type=number]{background:var(--p2);color:var(--tx);border:1px solid var(--p3);border-radius:8px;padding:8px 10px;font:inherit;width:100%}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;border-bottom:1px solid var(--p2);white-space:nowrap}th{color:var(--mu);font-weight:500}
+#series{position:fixed;inset:0;background:var(--bg);z-index:5;display:none;grid-template-rows:auto 1fr auto;padding:12px 16px;gap:10px}
+#sbig{position:relative;border-radius:14px;overflow:hidden;background:#000;min-height:0}
+#sbig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#sgrid{display:grid;gap:8px}
+#sgrid .t{position:relative;border-radius:9px;overflow:hidden;cursor:pointer;aspect-ratio:3/2;background:var(--p1)}
+#sgrid .t img{width:100%;height:100%;object-fit:cover;display:block}
+#sgrid .t .r{position:absolute;inset:0;border-radius:9px}
+#sgrid .t .k{position:absolute;top:4px;left:5px;font-size:11px;background:rgba(0,0,0,.6);border-radius:5px;padding:0 5px}
+#sgrid .t.h{outline:2px solid #fff;outline-offset:2px}
+.kb{display:inline-flex;min-width:18px;height:18px;padding:0 5px;border-radius:5px;background:var(--p3);align-items:center;justify-content:center;font-size:11px}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:4;background:var(--bg)}
+.bar{height:6px;background:var(--p2);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gr);width:0}
+#toast{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);z-index:20;display:none}
+</style></head><body>
+<div id="start"><div class="box" style="min-width:520px">
+ <h2>Lenslie Selekcja</h2><p>Otwórz folder z całym weselem (wszystkie RAW-y z kart). Oryginalne pliki nie są zmieniane.</p>
+ <div style="display:flex;gap:8px;margin-bottom:10px"><button class="pri" id="pick">Wybierz folder…</button><span style="flex:1"></span><span id="ver" style="color:var(--mu);align-self:center"></span></div>
+ <div id="browser"></div>
+</div></div>
+
+<div id="app">
+ <div id="top">
+  <svg width="38" height="38" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#2a2a2e" stroke-width="4"/><circle id="ringp" cx="18" cy="18" r="15" fill="none" stroke="#5DCAA5" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 18 18)"/></svg>
+  <div id="title"><b id="wname">–</b><span id="wsub">–</span></div><span id="ver2" style="color:#55555b;font-size:11px"></span>
+  <div class="tiles">
+   <div class="tile off" title="Propozycje AI – w przygotowaniu"><div class="n">–</div><div class="l"><span class="dot" style="background:var(--bl)"></span>Wybór AI</div></div>
+   <div class="tile" id="tG"><div class="n" id="nG">0</div><div class="l"><span class="dot" style="background:var(--gr)"></span>Wybór Lindy</div></div>
+   <div class="tile off" title="Odrzuty AI – w przygotowaniu"><div class="n">–</div><div class="l"><span class="dot" style="background:var(--rd)"></span>Odrzucone AI</div></div>
+  </div>
+  <button id="bTime">Czas aparatów</button><button id="bHist">Historia</button><button class="pri" id="bDone">Gotowe</button>
+ </div>
+ <div id="stage"><img id="big" alt=""><div id="ring"></div>
+  <div class="ov" style="top:12px;left:12px"><span class="cap" id="cStat"></span><span class="cap" id="cSer" style="display:none;cursor:pointer"></span></div>
+  <div class="ov" style="top:12px;right:12px"><span class="cap" id="cInfo"></span></div>
+  <div class="ov" style="bottom:12px;left:50%;transform:translateX(-50%)"><span class="cap"><span class="kb">←</span><span class="kb">→</span> dalej <span class="kb">1</span> biorę <span class="kb">0</span> zdejmij <span class="kb">S</span> seria <span class="kb">⌘Z</span> cofnij</span></div>
+  <div class="ov" style="bottom:12px;right:12px"><span class="cap" id="cPrev"></span></div>
+ </div>
+ <div id="strip"></div>
+ <div id="map"><canvas id="mapc"></canvas></div>
+</div>
+
+<div id="series"><div style="display:flex;align-items:center;gap:10px"><b id="sTitle" style="font-size:15px;flex:1"></b><span class="cap">najedź = podgląd · klik lub <span class="kb">1</span>–<span class="kb">9</span> = biorę/zdejmij · <span class="kb">↓</span> następna seria · <span class="kb">Esc</span> zamknij</span></div>
+ <div id="sbig"><img id="simg" alt=""><div id="sring" style="position:absolute;inset:0;border-radius:14px;pointer-events:none"></div></div>
+ <div id="sgrid"></div></div>
+
+<div class="modal" id="m"><div class="box" id="mb"></div></div>
+<div id="toast" class="cap"></div>
+
+<script>
+const $=s=>document.querySelector(s);let S=null,P=[],cur=0,filt=false,byI={},seenQ=new Set(),seenT=null,serOpen=null,serHov=0;
+const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='inline-flex';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200);}
+function fmtT(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function gb(b){return (b/1e9).toFixed(b>1e11?0:1).replace('.',',')+' GB';}
+// ---------- start ----------
+async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''));const b=$('#browser');
+ b.innerHTML=`<div style="color:var(--mu);margin:6px 0">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← w górę</div>`:'')+
+ r.dirs.map(d=>`<div class="row" data-p="${(r.p.replace(/\/$/,'')+'/'+d)}">📁 ${d}</div>`).join('')+
+ (r.raw?`<div class="btns"><button class="pri" id="openHere">Otwórz ten folder (${r.raw} RAW-ów)</button></div>`:'');
+ b.querySelectorAll('.row').forEach(e=>e.onclick=()=>browse(e.dataset.p));
+ if(r.raw)$('#openHere').onclick=()=>openFolder(r.p);}
+async function openFolder(f){const r=await api('/api/open',{folder:f});if(r.error){toast(r.error);return;}$('#start').style.display='none';await load(true);}
+$('#pick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);else browse('');};
+async function load(first){S=await api('/api/state');
+ if(S.updated){setTimeout(()=>modal(`<h2>Zaktualizowano do wersji ${S.updated.na}</h2><p>${(S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.</p><div class="btns"><button class="pri" onclick="closeM()">OK</button></div>`),300);}
+ $('#ver').textContent='wersja '+(S.version||'');if(!S.photos){$('#start').style.display='flex';$('#ver').textContent='wersja '+(S.version||'');browse('');return;}
+ $('#start').style.display='none';P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);
+ if(first){const k=P.findIndex(p=>p.n===(S.pos||'').split('/').pop());
+  if(k>0){cur=k;modal(`<h2>Wrócić w to samo miejsce?</h2><p>Ostatnio skończyłaś na zdjęciu ${k+1} z ${P.length}. Wszystkie oznaczenia są zapisane.</p><div class="btns"><button id="rS">Od początku</button><button class="pri" id="rY">Wróć do ${k+1}</button></div>`);
+   $('#rY').onclick=()=>{closeM();show();};$('#rS').onclick=()=>{cur=0;closeM();show();};}else cur=0;}
+ wasReady=S.ready;show();poll();}
+let wasReady=null;
+async function poll(){const r=await api('/api/progress');const a=[];
+ if(!r.ready)a.push(`Układam według czasu ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`Podglądy ${r.previews} / ${r.total}`);
+ $('#cPrev').textContent=a.join(' · ');$('#cPrev').style.display=a.length?'':'none';
+ if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast('Zdjęcia ułożone według czasu');}
+ wasReady=r.ready;if(!r.ready||r.previews<r.total)setTimeout(poll,1500);}
+// ---------- widok ----------
+function vis(){return filt?P.map((p,k)=>k).filter(k=>P[k].pick):P.map((p,k)=>k);}
+function show(){if(!P.length)return;const p=P[cur];
+ $('#big').src='/img/big/'+p.i;
+ const col=p.pick?'var(--gr)':'transparent';$('#ring').style.boxShadow=`inset 0 0 0 3px ${col}`;
+ $('#cStat').innerHTML=p.pick?'<span class="dot" style="background:var(--gr)"></span>Wybór Lindy':'<span class="dot" style="background:var(--mu)"></span>Bez wyboru';
+ $('#cInfo').textContent=`${cur+1} / ${P.length} · ${p.n} · ${p.cam.split(' · ')[0]} · ${fmtT(p.t)}`;
+ const sk=p.s;if(sk>=0){const mem=P.filter(x=>x.s===sk);$('#cSer').style.display='';$('#cSer').innerHTML=`Seria · ${mem.length} ujęć <span class="kb">S</span>`;}else $('#cSer').style.display='none';
+ for(let d=1;d<=6;d++){const q=P[cur+d];if(q){const im=new Image();im.src='/img/big/'+q.i;}}
+ clearTimeout(seenT);seenT=setTimeout(()=>markSeen([p.i],p.i),150);
+ header();strip();mapDraw();}
+function header(){$('#ver2').textContent='v'+(S.version||'');const n=P.filter(p=>p.pick).length,s=P.filter(p=>p.seen).length;$('#nG').textContent=n;$('#wname').textContent=S.name;
+ $('#wsub').textContent=`Obejrzane ${s.toLocaleString('pl-PL')} z ${P.length.toLocaleString('pl-PL')}`+(S.series?` · ${S.series} serii`:'');
+ $('#ringp').setAttribute('stroke-dashoffset',(94.25*(1-s/P.length)).toFixed(1));$('#tG').classList.toggle('on',filt);
+ $('#bDone').textContent=filt?`Eksportuj ${n} zielonych`:'Gotowe';}
+function strip(){const el=$('#strip'),W=el.clientWidth,tw=114,g=6,n=Math.ceil(W/(tw+g))+2,c=Math.floor(n/2);let h='';
+ const v=vis();let ci=v.indexOf(cur);if(ci<0)ci=0;
+ for(let k=-c;k<=c;k++){const vi=ci+k;if(vi<0||vi>=v.length)continue;const p=P[v[vi]];const x=W/2-tw/2+k*(tw+g);
+  h+=`<div class="th${v[vi]===cur?' cur':''}" data-k="${v[vi]}" style="left:${x}px;width:${tw}px"><img loading="lazy" src="/img/th/${p.i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${p.pick?'var(--gr)':'transparent'}"></div>${p.seen?'':'<span class="sn" style="background:var(--am)" title="nieobejrzane"></span>'}</div>`;}
+ el.innerHTML=h;el.querySelectorAll('.th').forEach(e=>e.onclick=()=>{cur=+e.dataset.k;show();});}
+function mapDraw(){const c=$('#mapc'),W=c.clientWidth,H=c.clientHeight;c.width=W*2;c.height=H*2;const x=c.getContext('2d');x.scale(2,2);
+ x.fillStyle='#232327';x.fillRect(0,0,W,H);const n=P.length;
+ x.fillStyle='#3a3a40';P.forEach((p,k)=>{if(p.seen)x.fillRect(k/n*W,0,Math.max(1,W/n),H);});
+ x.fillStyle='#5DCAA5';P.forEach((p,k)=>{if(p.pick)x.fillRect(k/n*W,0,Math.max(1.2,W/n),H);});
+ x.fillStyle='#fff';x.fillRect(cur/n*W-1,0,2,H);}
+$('#map').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();cur=Math.min(P.length-1,Math.floor((e.clientX-r.left)/r.width*P.length));show();};
+function markSeen(ids,pos){ids.forEach(i=>{seenQ.add(i);P[byI[i]].seen=true;});api('/api/seen',{idx:[...seenQ],pos});seenQ.clear();header();}
+function move(d){const v=vis();let k=v.indexOf(cur);if(k<0){k=v.findIndex(x=>x>cur);if(k<0)k=v.length-1;}else k=Math.max(0,Math.min(v.length-1,k+d));if(v.length){cur=v[k];show();}}
+async function setPick(k,pick){const p=P[k];if(p.pick===pick)return;p.pick=pick;api('/api/mark',{i:p.i,pick});if(serOpen)serDraw();else show();}
+async function undo(){const r=await api('/api/undo',{});if(r.i==null){toast('Nie ma czego cofnąć');return;}const k=byI[r.i];P[k].pick=r.pick;cur=k;toast('Cofnięto');if(serOpen)serDraw();else show();}
+$('#tG').onclick=()=>{filt=!filt;if(filt&&!P[cur].pick)move(0);else show();};
+$('#cSer').onclick=()=>openSeries();
+// ---------- seria ----------
+function openSeries(){const sk=P[cur].s;if(sk<0){toast('To zdjęcie nie jest w serii');return;}serOpen=P.map((p,k)=>k).filter(k=>P[k].s===sk);serHov=serOpen.indexOf(cur);if(serHov<0)serHov=0;$('#series').style.display='grid';
+ markSeen(serOpen.map(k=>P[k].i),P[cur].i);serDraw();}
+function closeSeries(){serOpen=null;$('#series').style.display='none';show();}
+function serDraw(){const m=serOpen,cols=Math.min(m.length,m.length<=6?m.length:Math.ceil(m.length/2));$('#sgrid').style.gridTemplateColumns=`repeat(${Math.min(cols,10)},minmax(0,1fr))`;
+ $('#sTitle').textContent=`Seria · ${m.length} ujęć · wybrane ${m.filter(k=>P[k].pick).length}`;
+ $('#sgrid').innerHTML=m.map((k,j)=>`<div class="t${j===serHov?' h':''}" data-j="${j}"><img src="/img/th/${P[k].i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}"></div><span class="k">${j<9?j+1:''}</span></div>`).join('');
+ $('#sgrid').querySelectorAll('.t').forEach(e=>{const j=+e.dataset.j;e.onmouseenter=()=>{serHov=j;serBig();$('#sgrid').querySelectorAll('.t').forEach(x=>x.classList.toggle('h',+x.dataset.j===j));};e.onclick=()=>{serHov=j;setPick(m[j],!P[m[j]].pick);};});
+ serBig();}
+function serBig(){const k=serOpen[serHov];cur=k;$('#simg').src='/img/big/'+P[k].i;$('#sring').style.boxShadow=`inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}`;}
+function nextSeries(d){const sk=P[cur].s;const ids=[...new Set(P.map(p=>p.s).filter(s=>s>=0))];const j=ids.indexOf(sk)+d;if(j<0||j>=ids.length){toast('To ostatnia seria');return;}cur=P.findIndex(p=>p.s===ids[j]);openSeries();}
+// ---------- okna ----------
+function modal(h){$('#mb').innerHTML=h;$('#m').style.display='flex';}function closeM(){$('#m').style.display='none';}
+$('#m').onclick=e=>{if(e.target.id==='m'&&!window._lockM)closeM();};
+$('#bHist').onclick=async()=>{const h=await api('/api/history');
+ modal(`<h2>Historia selekcji</h2><p>Kliknij wiersz, żeby otworzyć folder w Finderze (dysk musi być podłączony).</p>`+(h.length?`<table><tr><th>Data</th><th>Wesele</th><th>Kto</th><th>Wybrane</th><th>Dysk</th><th>Folder</th><th>Czas pracy</th></tr>`+
+ h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} z ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td></tr>`).join('')+'</table>':'<p>Jeszcze nic nie wyeksportowano.</p>')+`<div class="btns"><button onclick="closeM()">Zamknij</button></div>`);
+ document.querySelectorAll('.hr').forEach(e=>e.onclick=()=>api('/api/reveal',{path:e.dataset.p}));};
+let wzor=null;
+$('#bTime').onclick=()=>{const cams=Object.keys(S.cams);const p=P[cur];
+ modal(`<h2>Czas aparatów</h2><p>Zegary aparatów rzadko są zgodne. Wskaż ten sam moment z dwóch aparatów, a program przesunie cały aparat. Pliki RAW się nie zmieniają.</p>`+
+ cams.map(c=>`<div class="row" style="cursor:default"><span style="flex:1">${c} <span style="color:var(--mu)">· ${S.cams[c]} zdj.</span></span>przesunięcie <input type="number" step="1" data-c="${c}" value="${Math.round(S.offsets[c]||0)}" style="width:90px"> s</div>`).join('')+
+ `<div style="margin-top:12px;color:var(--mu)">Bieżące zdjęcie: ${p.n} (${p.cam.split(' · ')[0]}, ${fmtT(p.t)})</div>`+
+ `<div class="btns" style="justify-content:flex-start"><button id="tA">To zdjęcie = wzorzec</button><button id="tB" ${wzor?'':'disabled'}>To ten sam moment co wzorzec${wzor?' ('+wzor.n+')':''}</button></div>`+
+ `<div class="btns"><button onclick="closeM()">Anuluj</button><button class="pri" id="tSave">Zapisz i ułóż</button></div>`);
+ $('#tA').onclick=()=>{wzor={n:p.n,t:p.t,cam:p.cam};closeM();toast('Wzorzec zapamiętany. Znajdź ten sam moment z innego aparatu i otwórz „Czas aparatów”.');};
+ $('#tB').onclick=()=>{if(!wzor)return;if(wzor.cam===p.cam){toast('Wybierz zdjęcie z innego aparatu');return;}const inp=document.querySelector(`input[data-c="${p.cam}"]`);inp.value=Math.round(+inp.value+(wzor.t-p.t));toast('Różnica policzona – kliknij „Zapisz i ułóż”');};
+ $('#tSave').onclick=async()=>{const o={};document.querySelectorAll('input[data-c]').forEach(i=>o[i.dataset.c]=+i.value||0);const name=P[cur].n;await api('/api/offsets',{offsets:o});closeM();S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast('Zdjęcia ułożone według czasu');};};
+$('#bDone').onclick=async()=>{const un=P.map((p,k)=>k).filter(k=>!P[k].seen);const n=P.filter(p=>p.pick).length;
+ if(un.length){modal(`<h2>Zostało ${un.length.toLocaleString('pl-PL')} nieobejrzanych</h2><p>Eksport jest możliwy dopiero po obejrzeniu wszystkich zdjęć. Na pasku pod zdjęciami nieobejrzane mają pomarańczową kropkę.</p><div class="btns"><button onclick="closeM()">Zamknij</button><button class="pri" id="goU">Przejdź do pierwszego</button></div>`);$('#goU').onclick=()=>{closeM();filt=false;cur=un[0];show();};return;}
+ if(!n){toast('Nie wybrano żadnego zdjęcia');return;}
+ const ds=await api('/api/disks');const src=S.folder.split('/');const def=(src[1]==='Volumes'?'/Volumes/'+src[2]:ds[0]?.path)||'';
+ const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+' po selekcji';
+ modal(`<h2>Eksport wyboru Lindy</h2><p>Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.</p><div style="margin-bottom:6px;color:var(--mu)">Dysk</div>`+
+  ds.map(d=>`<div class="row${d.path===def?' on':''}" data-p="${d.path}"><span style="flex:1">💾 ${d.name}</span><span style="color:var(--mu)">wolne ${gb(d.free)}</span></div>`).join('')+
+  `<div style="margin:12px 0 6px;color:var(--mu)">Nazwa folderu</div><input type="text" id="fn" value="${nm}"><div class="btns"><button onclick="closeM()">Anuluj</button><button class="pri" id="go">Eksportuj ${n} zdjęć</button></div>`);
+ let disk=def;document.querySelectorAll('.row[data-p]').forEach(e=>e.onclick=()=>{disk=e.dataset.p;document.querySelectorAll('.row[data-p]').forEach(x=>x.classList.toggle('on',x===e));});
+ $('#go').onclick=async()=>{const r=await api('/api/export',{disk,folder:$('#fn').value,who:'Linda'});if(r.error){toast(r.error);return;}window._lockM=true;
+  modal(`<h2>Eksportuję…</h2><p id="ep">Przygotowanie</p><div class="bar"><i id="eb"></i></div>`);
+  const t=setInterval(async()=>{const e=await api('/api/export');$('#ep').textContent=`${e.done} z ${e.total} zdjęć · ${gb(e.bytes||0)}`;$('#eb').style.width=(e.total?100*e.done/e.total:0)+'%';
+   if(!e.running){clearInterval(t);window._lockM=false;const disk=e.dest.startsWith('/Volumes/')?e.dest.split('/')[2]:'Ten Mac';
+    modal(e.error?`<h2>Eksport przerwany</h2><p>${e.error}</p><div class="btns"><button onclick="closeM()">Zamknij</button></div>`:
+     `<h2>Gotowe</h2><p>Zapisano <b style="color:var(--tx)">${e.done} zdjęć</b> na dysku <b style="color:var(--tx)">${disk}</b> w folderze <b style="color:var(--tx)">${e.dest.split('/').pop()}</b>.</p>`+
+     (e.bad&&e.bad.length?`<p style="color:var(--rd)">Nie skopiowały się w całości: ${e.bad.join(', ')}</p>`:`<p>Wszystkie pliki sprawdzone. Wpis dodany do historii selekcji.</p>`)+
+     `<div class="btns"><button onclick="closeM()">Zamknij</button><button class="pri" id="rv">Pokaż w Finderze</button></div>`);
+    if(!e.error)$('#rv').onclick=()=>api('/api/reveal',{path:e.dest});}},500);};};
+// ---------- klawisze ----------
+document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.key==='Escape'&&!window._lockM)closeM();return;}
+ if(e.target.tagName==='INPUT')return;const z=(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z';if(z){undo();e.preventDefault();return;}
+ if(serOpen){const m=serOpen;
+  if(e.key==='Escape'||e.key==='s'||e.key==='S'){closeSeries();}
+  else if(/^[1-9]$/.test(e.key)){const j=+e.key-1;if(j<m.length){serHov=j;setPick(m[j],!P[m[j]].pick);}}
+  else if(e.key==='ArrowRight'){serHov=Math.min(m.length-1,serHov+1);serDraw();}else if(e.key==='ArrowLeft'){serHov=Math.max(0,serHov-1);serDraw();}
+  else if(e.key==='ArrowDown'){nextSeries(1);}else if(e.key==='ArrowUp'){nextSeries(-1);}
+  else if(e.key==='0'){setPick(m[serHov],false);}else return;e.preventDefault();return;}
+ if(e.key==='ArrowRight'){move(1);}else if(e.key==='ArrowLeft'){move(-1);}else if(e.key==='1'){setPick(cur,true);}else if(e.key==='0'){setPick(cur,false);}
+ else if(e.key==='s'||e.key==='S'){openSeries();}else if(e.key==='Home'){cur=vis()[0]??0;show();}else if(e.key==='End'){const v=vis();cur=v[v.length-1]??0;show();}else return;e.preventDefault();});
+window.addEventListener('resize',()=>{if(P.length)show();});
+load(true);
+</script></body></html>

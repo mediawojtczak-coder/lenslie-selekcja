@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.2"
+VERSION = "0.3"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -489,7 +489,14 @@ def main():
     try:
         import webview
         WIN["w"] = webview.create_window("Lenslie Selekcja", url, width=1440, height=920, min_size=(1000, 700), background_color="#0f0f11")
-        webview.start()
+        def set_icon():
+            # ikona programu w Docku (zamiast ikony Pythona)
+            try:
+                from AppKit import NSApplication, NSImage
+                ic = os.path.join(HERE, "AppIcon.icns")
+                if os.path.exists(ic): NSApplication.sharedApplication().setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(ic))
+            except Exception as e: log("ikona:", repr(e))
+        webview.start(set_icon)
     except Exception as e:
         log("okno niedostępne, otwieram przeglądarkę", repr(e)); webbrowser.open(url)
         while True: time.sleep(3600)
