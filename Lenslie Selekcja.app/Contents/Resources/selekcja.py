@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.12"
+VERSION = "0.13"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -608,7 +608,31 @@ def main():
                 info["CFBundleName"] = "Lenslie Selekcja"; info["CFBundleDisplayName"] = "Lenslie Selekcja"
             except Exception as e: log("nazwa:", repr(e))
         import webview
-        WIN["w"] = webview.create_window("Lenslie Selekcja", url, width=1440, height=920, min_size=(1000, 700), background_color="#0f0f11")
+        # okno w tej samej wielkości i miejscu, w jakim zostało zamknięte (pierwszy raz: prawie cały ekran)
+        geo_p = os.path.join(SUPPORT, "okno.json"); geo = {}
+        try: geo = json.load(open(geo_p))
+        except Exception: pass
+        if not geo:
+            try:
+                sc = webview.screens[0]; geo = {"w": int(sc.width * 0.94), "h": int(sc.height * 0.9), "x": int(sc.width * 0.03), "y": int(sc.height * 0.04)}
+            except Exception: geo = {"w": 1440, "h": 920}
+        kw = {"width": max(1000, int(geo.get("w", 1440))), "height": max(700, int(geo.get("h", 920)))}
+        if "x" in geo and "y" in geo: kw.update(x=int(geo["x"]), y=int(geo["y"]))
+        WIN["w"] = webview.create_window("Lenslie Selekcja", url, min_size=(1000, 700), background_color="#0f0f11", **kw)
+        cur_geo = dict(geo)
+        tmr = {"t": None}
+        def save_geo():
+            try: atomic_write(geo_p, json.dumps(cur_geo))
+            except Exception as e: log("okno:", repr(e))
+        def later():   # zapis sekundę po ostatniej zmianie (działa też przy wyjściu przez Cmd+Q)
+            if tmr["t"]: tmr["t"].cancel()
+            tmr["t"] = threading.Timer(1.0, save_geo); tmr["t"].daemon = True; tmr["t"].start()
+        def on_resized(width, height): cur_geo.update(w=width, h=height); later()
+        def on_moved(x, y): cur_geo.update(x=x, y=y); later()
+        def on_closing(): save_geo()
+        try:
+            WIN["w"].events.resized += on_resized; WIN["w"].events.moved += on_moved; WIN["w"].events.closing += on_closing
+        except Exception as e: log("zdarzenia okna:", repr(e))
         def set_icon():
             # ikona programu w Docku (zamiast ikony Pythona)
             try:
