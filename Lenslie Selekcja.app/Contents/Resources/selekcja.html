@@ -100,7 +100,7 @@ async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''
 async function openFolder(f){const r=await api('/api/open',{folder:f});if(r.error){toast(r.error);return;}$('#start').style.display='none';await load(true);}
 $('#pick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);else browse('');};
 async function load(first){S=await api('/api/state');
- if(S.updated){setTimeout(()=>modal(`<h2>Zaktualizowano do wersji ${S.updated.na}</h2><p>${(S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.</p><div class="btns"><button class="pri" onclick="closeM()">OK</button></div>`),300);}
+ if(S.updated){setTimeout(()=>modal(`<h2>Zaktualizowano do wersji ${S.updated.na}</h2><p>${(S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.</p><div class="btns"><button class="pri" data-close="1">OK</button></div>`),300);}
  $('#ver').textContent='wersja '+(S.version||'');if(!S.photos){$('#start').style.display='flex';$('#ver').textContent='wersja '+(S.version||'');browse('');return;}
  $('#start').style.display='none';P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);
  if(first){const k=P.findIndex(p=>p.n===(S.pos||'').split('/').pop());
@@ -160,11 +160,11 @@ function serDraw(){const m=serOpen,cols=Math.min(m.length,m.length<=6?m.length:M
 function serBig(){const k=serOpen[serHov];cur=k;$('#simg').src='/img/big/'+P[k].i;$('#sring').style.boxShadow=`inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}`;}
 function nextSeries(d){const sk=P[cur].s;const ids=[...new Set(P.map(p=>p.s).filter(s=>s>=0))];const j=ids.indexOf(sk)+d;if(j<0||j>=ids.length){toast('To ostatnia seria');return;}cur=P.findIndex(p=>p.s===ids[j]);openSeries();}
 // ---------- okna ----------
-function modal(h){$('#mb').innerHTML=h;$('#m').style.display='flex';}function closeM(){$('#m').style.display='none';}
-$('#m').onclick=e=>{if(e.target.id==='m'&&!window._lockM)closeM();};
+function modal(h){$('#mb').innerHTML=h;$('#m').style.display='flex';const b=$('#mb .btns button.pri');if(b)setTimeout(()=>b.focus(),30);}function closeM(){$('#m').style.display='none';}
+$('#m').addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-close]')){closeM();return;}if(e.target.id==='m'&&!window._lockM)closeM();});
 $('#bHist').onclick=async()=>{const h=await api('/api/history');
  modal(`<h2>Historia selekcji</h2><p>Kliknij wiersz, żeby otworzyć folder w Finderze (dysk musi być podłączony).</p>`+(h.length?`<table><tr><th>Data</th><th>Wesele</th><th>Kto</th><th>Wybrane</th><th>Dysk</th><th>Folder</th><th>Czas pracy</th></tr>`+
- h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} z ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td></tr>`).join('')+'</table>':'<p>Jeszcze nic nie wyeksportowano.</p>')+`<div class="btns"><button onclick="closeM()">Zamknij</button></div>`);
+ h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} z ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td></tr>`).join('')+'</table>':'<p>Jeszcze nic nie wyeksportowano.</p>')+`<div class="btns"><button data-close="1">Zamknij</button></div>`);
  document.querySelectorAll('.hr').forEach(e=>e.onclick=()=>api('/api/reveal',{path:e.dataset.p}));};
 let wzor=null;
 $('#bTime').onclick=()=>{const cams=Object.keys(S.cams);const p=P[cur];
@@ -172,7 +172,7 @@ $('#bTime').onclick=()=>{const cams=Object.keys(S.cams);const p=P[cur];
  cams.map(c=>`<div class="row" style="cursor:default"><span style="flex:1">${c} <span style="color:var(--mu)">· ${S.cams[c]} zdj.</span></span>przesunięcie <input type="number" step="1" data-c="${c}" value="${Math.round(S.offsets[c]||0)}" style="width:90px"> s</div>`).join('')+
  `<div style="margin-top:12px;color:var(--mu)">Bieżące zdjęcie: ${p.n} (${p.cam.split(' · ')[0]}, ${fmtT(p.t)})</div>`+
  `<div class="btns" style="justify-content:flex-start"><button id="tA">To zdjęcie = wzorzec</button><button id="tB" ${wzor?'':'disabled'}>To ten sam moment co wzorzec${wzor?' ('+wzor.n+')':''}</button></div>`+
- `<div class="btns"><button onclick="closeM()">Anuluj</button><button class="pri" id="tSave">Zapisz i ułóż</button></div>`);
+ `<div class="btns"><button data-close="1">Anuluj</button><button class="pri" id="tSave">Zapisz i ułóż</button></div>`);
  $('#tA').onclick=()=>{wzor={n:p.n,t:p.t,cam:p.cam};closeM();toast('Wzorzec zapamiętany. Znajdź ten sam moment z innego aparatu i otwórz „Czas aparatów”.');};
  $('#tB').onclick=()=>{if(!wzor)return;if(wzor.cam===p.cam){toast('Wybierz zdjęcie z innego aparatu');return;}const inp=document.querySelector(`input[data-c="${p.cam}"]`);inp.value=Math.round(+inp.value+(wzor.t-p.t));toast('Różnica policzona – kliknij „Zapisz i ułóż”');};
  $('#tSave').onclick=async()=>{const o={};document.querySelectorAll('input[data-c]').forEach(i=>o[i.dataset.c]=+i.value||0);const name=P[cur].n;await api('/api/offsets',{offsets:o});closeM();S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast('Zdjęcia ułożone według czasu');};};
@@ -186,19 +186,19 @@ async function exportDlg(){const n=P.filter(p=>p.pick).length;
  const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+' po selekcji';
  modal(`<h2>Eksport wyboru Lindy</h2><p>Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.</p><div style="margin-bottom:6px;color:var(--mu)">Dysk</div>`+
   ds.map(d=>`<div class="row${d.path===def?' on':''}" data-p="${d.path}"><span style="flex:1">💾 ${d.name}</span><span style="color:var(--mu)">wolne ${gb(d.free)}</span></div>`).join('')+
-  `<div style="margin:12px 0 6px;color:var(--mu)">Nazwa folderu</div><input type="text" id="fn" value="${nm}"><div class="btns"><button onclick="closeM()">Anuluj</button><button class="pri" id="go">Eksportuj ${n} zdjęć</button></div>`);
+  `<div style="margin:12px 0 6px;color:var(--mu)">Nazwa folderu</div><input type="text" id="fn" value="${nm}"><div class="btns"><button data-close="1">Anuluj</button><button class="pri" id="go">Eksportuj ${n} zdjęć</button></div>`);
  let disk=def;document.querySelectorAll('.row[data-p]').forEach(e=>e.onclick=()=>{disk=e.dataset.p;document.querySelectorAll('.row[data-p]').forEach(x=>x.classList.toggle('on',x===e));});
  $('#go').onclick=async()=>{const r=await api('/api/export',{disk,folder:$('#fn').value,who:'Linda'});if(r.error){toast(r.error);return;}window._lockM=true;
   modal(`<h2>Eksportuję…</h2><p id="ep">Przygotowanie</p><div class="bar"><i id="eb"></i></div>`);
   const t=setInterval(async()=>{const e=await api('/api/export');$('#ep').textContent=`${e.done} z ${e.total} zdjęć · ${gb(e.bytes||0)}`;$('#eb').style.width=(e.total?100*e.done/e.total:0)+'%';
    if(!e.running){clearInterval(t);window._lockM=false;const disk=e.dest.startsWith('/Volumes/')?e.dest.split('/')[2]:'Ten Mac (Biurko)';
-    modal(e.error?`<h2>Eksport przerwany</h2><p>${e.error}</p><div class="btns"><button onclick="closeM()">Zamknij</button></div>`:
+    modal(e.error?`<h2>Eksport przerwany</h2><p>${e.error}</p><div class="btns"><button data-close="1">Zamknij</button></div>`:
      `<h2>Gotowe</h2><p>Zapisano <b style="color:var(--tx)">${e.done} zdjęć</b> na dysku <b style="color:var(--tx)">${disk}</b> w folderze <b style="color:var(--tx)">${e.dest.split('/').pop()}</b>.</p>`+
      (e.bad&&e.bad.length?`<p style="color:var(--rd)">Nie skopiowały się w całości: ${e.bad.join(', ')}</p>`:`<p>Wszystkie pliki sprawdzone. Wpis dodany do historii selekcji.</p>`)+
-     `<div class="btns"><button onclick="closeM()">Zamknij</button><button class="pri" id="rv">Pokaż w Finderze</button></div>`);
+     `<div class="btns"><button data-close="1">Zamknij</button><button class="pri" id="rv">Pokaż w Finderze</button></div>`);
     if(!e.error)$('#rv').onclick=()=>api('/api/reveal',{path:e.dest});}},500);};}
 // ---------- klawisze ----------
-document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.key==='Escape'&&!window._lockM)closeM();return;}
+document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.key==='Escape'&&!window._lockM)closeM();else if(e.key==='Enter'&&e.target.tagName!=='INPUT'){const b=$('#mb .btns button.pri')||$('#mb .btns button');if(b){e.preventDefault();b.click();}}return;}
  if(e.target.tagName==='INPUT')return;const z=(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z';if(z){undo();e.preventDefault();return;}
  if(serOpen){const m=serOpen;
   if(e.key==='Escape'||e.key==='s'||e.key==='S'){closeSeries();}

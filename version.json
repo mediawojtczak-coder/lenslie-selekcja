@@ -1,8 +1,8 @@
 {
- "version": "0.8",
+ "version": "0.9",
  "files": {
-  "selekcja.py": "8ffb2ba5653ea92c2617c3c9cf03af7a8be2548fafb997348c27028a1e19061b",
-  "selekcja.html": "9bfc1e68def796d454e4865277e2c58d24fc7070892ebddc662a79f81219b443"
+  "selekcja.py": "2c29bd5b32bafc907d8277dabf7bc78e157f9ae19353105576f8783ed277ba26",
+  "selekcja.html": "3129c131154a70c79efb82d74cc4a4abf6cdb17cb936e2d34e99c5ad0ee818ac"
  },
- "notes": "Aktualizacje działają zawsze, także gdy program jest uruchomiony z Pobranych.\nProgram sprawdza nowe wersje także w trakcie pracy i pokazuje pasek „Jest nowa wersja”."
+ "notes": "Przyciski w okienkach reagują za pierwszym kliknięciem.\nEnter potwierdza, Esc zamyka okienko.\nOkno programu jest od razu aktywne po uruchomieniu."
 }

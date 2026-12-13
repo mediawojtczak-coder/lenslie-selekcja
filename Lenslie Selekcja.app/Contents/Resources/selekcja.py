@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.8"
+VERSION = "0.9"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -566,7 +566,13 @@ def main():
                 ic = next((c for c in (os.path.join(HERE, "AppIcon.icns"), os.path.join(os.getcwd(), "AppIcon.icns")) if os.path.exists(c)), "")
                 if os.path.exists(ic): NSApplication.sharedApplication().setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(ic))
             except Exception as e: log("ikona:", repr(e))
-        webview.start(set_icon)
+        def on_start():
+            set_icon()
+            try:
+                from AppKit import NSApplication
+                NSApplication.sharedApplication().activateIgnoringOtherApps_(True)   # okno od razu aktywne – pierwsze kliknięcie działa
+            except Exception as e: log("aktywacja:", repr(e))
+        webview.start(on_start)
     except Exception as e:
         log("okno niedostępne, otwieram przeglądarkę", repr(e)); webbrowser.open(url)
         while True: time.sleep(3600)
