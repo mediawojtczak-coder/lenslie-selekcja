@@ -1,8 +1,8 @@
 {
- "version": "0.5",
+ "version": "0.6",
  "files": {
-  "selekcja.py": "826aff936db9be29827a24d23f7ac9045ba575b6db678f53171042edbffa124c",
-  "selekcja.html": "80a4c6e56e08dae2054e5e892d885f357dd847dd9815bff243a97d6045a09b7d"
+  "selekcja.py": "f4527b84a1f6c55256d0c6c42c2d7185ac433d59f81bf9afca0d89215b5322da",
+  "selekcja.html": "622953b5028a8bb30c62074f58203bf127c72f6de76d26b5f53869610d7ce725"
  },
- "notes": "Przycisk „← Powrót” w wyborze folderu.\nNazwa „Lenslie Selekcja” w menu.\nSzybsze wykrywanie nowych wersji."
+ "notes": "Eksport możliwy także wtedy, gdy nie wszystkie zdjęcia zostały obejrzane (przycisk „Eksportuj mimo to”)."
 }

@@ -172,8 +172,11 @@ $('#bTime').onclick=()=>{const cams=Object.keys(S.cams);const p=P[cur];
  $('#tA').onclick=()=>{wzor={n:p.n,t:p.t,cam:p.cam};closeM();toast('Wzorzec zapamiętany. Znajdź ten sam moment z innego aparatu i otwórz „Czas aparatów”.');};
  $('#tB').onclick=()=>{if(!wzor)return;if(wzor.cam===p.cam){toast('Wybierz zdjęcie z innego aparatu');return;}const inp=document.querySelector(`input[data-c="${p.cam}"]`);inp.value=Math.round(+inp.value+(wzor.t-p.t));toast('Różnica policzona – kliknij „Zapisz i ułóż”');};
  $('#tSave').onclick=async()=>{const o={};document.querySelectorAll('input[data-c]').forEach(i=>o[i.dataset.c]=+i.value||0);const name=P[cur].n;await api('/api/offsets',{offsets:o});closeM();S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast('Zdjęcia ułożone według czasu');};};
-$('#bDone').onclick=async()=>{const un=P.map((p,k)=>k).filter(k=>!P[k].seen);const n=P.filter(p=>p.pick).length;
- if(un.length){modal(`<h2>Zostało ${un.length.toLocaleString('pl-PL')} nieobejrzanych</h2><p>Eksport jest możliwy dopiero po obejrzeniu wszystkich zdjęć. Na pasku pod zdjęciami nieobejrzane mają pomarańczową kropkę.</p><div class="btns"><button onclick="closeM()">Zamknij</button><button class="pri" id="goU">Przejdź do pierwszego</button></div>`);$('#goU').onclick=()=>{closeM();filt=false;cur=un[0];show();};return;}
+$('#bDone').onclick=()=>{const un=P.map((p,k)=>k).filter(k=>!P[k].seen);
+ if(un.length){modal(`<h2>Zostało ${un.length.toLocaleString('pl-PL')} nieobejrzanych</h2><p>Nie wszystkie zdjęcia zostały obejrzane (na pasku pod zdjęciami mają pomarańczową kropkę). Możesz do nich wrócić albo wyeksportować wybór już teraz.</p><div class="btns"><button id="exAny">Eksportuj mimo to</button><button class="pri" id="goU">Przejdź do nieobejrzanych</button></div>`);
+  $('#goU').onclick=()=>{closeM();filt=false;cur=un[0];show();};$('#exAny').onclick=()=>{closeM();exportDlg();};return;}
+ exportDlg();};
+async function exportDlg(){const n=P.filter(p=>p.pick).length;
  if(!n){toast('Nie wybrano żadnego zdjęcia');return;}
  const ds=await api('/api/disks');const src=S.folder.split('/');const def=(src[1]==='Volumes'?'/Volumes/'+src[2]:ds[0]?.path)||'';
  const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+' po selekcji';
@@ -189,7 +192,7 @@ $('#bDone').onclick=async()=>{const un=P.map((p,k)=>k).filter(k=>!P[k].seen);con
      `<h2>Gotowe</h2><p>Zapisano <b style="color:var(--tx)">${e.done} zdjęć</b> na dysku <b style="color:var(--tx)">${disk}</b> w folderze <b style="color:var(--tx)">${e.dest.split('/').pop()}</b>.</p>`+
      (e.bad&&e.bad.length?`<p style="color:var(--rd)">Nie skopiowały się w całości: ${e.bad.join(', ')}</p>`:`<p>Wszystkie pliki sprawdzone. Wpis dodany do historii selekcji.</p>`)+
      `<div class="btns"><button onclick="closeM()">Zamknij</button><button class="pri" id="rv">Pokaż w Finderze</button></div>`);
-    if(!e.error)$('#rv').onclick=()=>api('/api/reveal',{path:e.dest});}},500);};};
+    if(!e.error)$('#rv').onclick=()=>api('/api/reveal',{path:e.dest});}},500);};}
 // ---------- klawisze ----------
 document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.key==='Escape'&&!window._lockM)closeM();return;}
  if(e.target.tagName==='INPUT')return;const z=(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z';if(z){undo();e.preventDefault();return;}
