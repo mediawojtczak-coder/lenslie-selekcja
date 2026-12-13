@@ -1,8 +1,8 @@
 {
- "version": "0.3",
+ "version": "0.4",
  "files": {
-  "selekcja.py": "6a5b0c7631fd98ad73dc54d9b9f2071a7fdeeda9c697d72084b3a11e71ad739f",
-  "selekcja.html": "336fd59f51d0e201ab3d10cde1ea111eed9a6f0186b70797dc75d9b41a060378"
+  "selekcja.py": "c8b4d63a1ab6612f028a47b6727a360af0c56f3e79ca240dac4a47fb0914b306",
+  "selekcja.html": "34e88143a3c04a81c95e7398376dfc1bffef660e56d27980716120622760bb4d"
  },
- "notes": "Nowa ikona programu i aplikacja na Maca (Lenslie Selekcja.app) – uruchamia się jak zwykły program, bez okna Terminala."
+ "notes": "Nazwa „Lenslie Selekcja” w menu zamiast „python”.\nPrzycisk „← Folder wyżej” w wyborze folderu."
 }

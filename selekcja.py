@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.3"
+VERSION = "0.4"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -487,6 +487,12 @@ def main():
         print(url, flush=True)
         while True: time.sleep(3600)
     try:
+        if sys.platform == "darwin":
+            try:   # nazwa w menu i w Docku: „Lenslie Selekcja” zamiast „python”
+                from Foundation import NSBundle
+                info = NSBundle.mainBundle().infoDictionary()
+                info["CFBundleName"] = "Lenslie Selekcja"; info["CFBundleDisplayName"] = "Lenslie Selekcja"
+            except Exception as e: log("nazwa:", repr(e))
         import webview
         WIN["w"] = webview.create_window("Lenslie Selekcja", url, width=1440, height=920, min_size=(1000, 700), background_color="#0f0f11")
         def set_icon():

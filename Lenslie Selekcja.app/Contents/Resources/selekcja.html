@@ -91,7 +91,7 @@ function fmtT(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleTimeSt
 function gb(b){return (b/1e9).toFixed(b>1e11?0:1).replace('.',',')+' GB';}
 // ---------- start ----------
 async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''));const b=$('#browser');
- b.innerHTML=`<div style="color:var(--mu);margin:6px 0">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← w górę</div>`:'')+
+ b.innerHTML=`<div style="color:var(--mu);margin:6px 0">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← Folder wyżej</div>`:'')+
  r.dirs.map(d=>`<div class="row" data-p="${(r.p.replace(/\/$/,'')+'/'+d)}">📁 ${d}</div>`).join('')+
  (r.raw?`<div class="btns"><button class="pri" id="openHere">Otwórz ten folder (${r.raw} RAW-ów)</button></div>`:'');
  b.querySelectorAll('.row').forEach(e=>e.onclick=()=>browse(e.dataset.p));
