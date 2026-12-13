@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.10"
+VERSION = "0.11"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -135,6 +135,11 @@ def _tiff(d, off):
             tag, typ, cnt = u16(e), u16(e + 2), u32(e + 4)
             if typ == 3 and cnt == 1: val = u16(e + 8)
             elif typ == 4 and cnt == 1: val = u32(e + 8)
+            elif typ in (5, 10) and cnt == 1:   # ułamek (czas, przysłona, ogniskowa)
+                vo = u32(e + 8)
+                if off + vo + 8 > len(d): val = None
+                else:
+                    a, b = struct.unpack(bo + ("II" if typ == 5 else "ii"), d[off + vo:off + vo + 8]); val = (a / b) if b else None
             elif typ == 2:
                 vo = e + 8 if cnt <= 4 else u32(e + 8)
                 val = d[off + vo:off + vo + cnt].split(b"\0")[0].decode("latin1", "ignore")
@@ -150,8 +155,10 @@ def raw_meta(path):
     for size in (131072, 1_500_000):
         with open(path, "rb") as f: d = f.read(size)
         for m in re.finditer(rb"II\*\x00|MM\x00\*", d):
-            for k, v in _tiff(d, m.start()).items(): tags.setdefault(k, v)
-            if 0x9003 in tags and 0x0112 in tags: break
+            t = _tiff(d, m.start())
+            if 0x9003 in t and not re.match(r"\d{4}:", str(t[0x9003])): continue   # fałszywy nagłówek (pusta data) – pomijamy
+            for k, v in t.items(): tags.setdefault(k, v)
+            if 0x9003 in tags and 0x0112 in tags and 0x829A in tags: break
         if 0x9003 in tags: break
     t = None
     try:
@@ -160,7 +167,11 @@ def raw_meta(path):
         if sub.isdigit(): t += float("0." + sub)
     except Exception:
         t = os.stat(path).st_mtime
-    return {"t": t, "orient": int(tags.get(0x0112, 1) or 1), "model": str(tags.get(0x0110, "")).strip()}
+    def num(k):
+        v = tags.get(k); return float(v) if isinstance(v, (int, float)) else None
+    return {"t": t, "orient": int(tags.get(0x0112, 1) or 1), "model": str(tags.get(0x0110, "")).strip(),
+            "iso": tags.get(0x8827) if isinstance(tags.get(0x8827), int) else None, "exp": num(0x829A), "f": num(0x829D),
+            "fl": num(0x920A), "lens": str(tags.get(0xA434, "") or "").strip(), "mv": 2}
 
 def raw_preview(path):
     """Podgląd JPG zapisany przez aparat w RAW-ie (jak w Photo Mechanic) – bez przekodowania, gdy się da."""
@@ -282,7 +293,7 @@ class Session:
         def one(i):
             f = self.files[i]; st = os.stat(f); k = f"{self.names[i]}|{st.st_size}|{int(st.st_mtime)}"
             m = self.mcache.get(k)
-            if not m:
+            if not m or m.get("mv") != 2:
                 m = raw_meta(f); m["cam"] = (m["model"] or "Aparat") + " · " + os.path.basename(f)[:4].upper()
                 self.mcache[k] = m
             self.meta[i] = m; self.meta_count += 1
@@ -365,7 +376,17 @@ class Session:
             sid = {}
             for k, s in enumerate(ser):
                 for i in s: sid[i] = k
-            photos = [{"i": i, "n": os.path.basename(self.names[i]), "cam": (self.meta[i] or {}).get("cam", ""),
+            def ex(m):
+                if not m: return ""
+                out = []
+                if m.get("iso"): out.append(f"ISO {m['iso']}")
+                e = m.get("exp")
+                if e: out.append(f"1/{round(1 / e)} s" if e < 0.5 else f"{e:.1f}".rstrip("0").rstrip(".") + " s")
+                if m.get("f"): out.append(f"f/{m['f']:.1f}".replace(".0", ""))
+                if m.get("fl"): out.append(f"{round(m['fl'])} mm")
+                if m.get("lens"): out.append(m["lens"])
+                return " · ".join(out)
+            photos = [{"i": i, "n": os.path.basename(self.names[i]), "cam": (self.meta[i] or {}).get("cam", ""), "ex": ex(self.meta[i]),
                        "t": round(self.times.get(i, 0), 2) if self.meta_done == len(self.files) else 0,
                        "pick": self.label[i] in PICK_LABELS, "seen": self.names[i] in self.seen, "s": sid.get(i, -1)}
                       for i in self.order]

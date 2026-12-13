@@ -1,8 +1,8 @@
 {
- "version": "0.10",
+ "version": "0.11",
  "files": {
-  "selekcja.py": "a93558ea9843071ab2f1d8d39c610a6850d11de686014f9f731dd9747e796ad5",
-  "selekcja.html": "8fd45c07d2f3c1a5b9a0c816da170c0c6e37fd9d56fbef240d1eec9860ff7b78"
+  "selekcja.py": "be889ddf6b0bfc3b4733c4290d249ac0d0b5563cbb4154500d87b1a99f1b9950",
+  "selekcja.html": "80e1ba74d4b3be2c6f12f5b15db296f0331238fd755e023f8eed9611516fca43"
  },
- "notes": "Kółko myszy (albo przesunięcie dwoma palcami na gładziku) przewija pasek miniatur. Kliknięcie miniatury otwiera zdjęcie."
+ "notes": "Dane zdjęcia pod nazwą pliku: ISO, czas, przysłona, ogniskowa i obiektyw.\nSkróty klawiszowe schowane pod przyciskiem „?” (albo klawisz ?) – zdjęcie jest całkowicie odsłonięte.\nDokładniejszy czas zdjęć z Canonów (lepsze układanie serii)."
 }
