@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.19"
+VERSION = "0.20"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -354,19 +354,25 @@ def xmp_set_label(raw, label):
 # ---------- sesja (jedno wesele) ----------
 class Session:
     def __init__(self, folder):
-        self.folder = os.path.abspath(folder)
-        self.key = hashlib.sha1(self.folder.encode()).hexdigest()[:16]
+        # jeden folder albo kilka (zaznaczonych Cmd/Ctrl+klik) – wszystkie zdjęcia na jednej linii czasu
+        fl = folder if isinstance(folder, (list, tuple)) else [folder]
+        self.folders = sorted(set(os.path.abspath(f) for f in fl))
+        self.folder = self.folders[0] if len(self.folders) == 1 else os.path.commonpath(self.folders)
+        self.name = " + ".join(os.path.basename(f.rstrip("/")) for f in self.folders)
+        self.key = hashlib.sha1("\n".join(self.folders).encode()).hexdigest()[:16]
         self.cache = os.path.join(CACHE, self.key); os.makedirs(os.path.join(self.cache, "big"), exist_ok=True)
         os.makedirs(os.path.join(self.cache, "th"), exist_ok=True)
         self.state_path = os.path.join(SUPPORT, f"sesja-{self.key}.json")
         self.lock = threading.RLock(); self.stopped = False
         files = []
-        for r, ds, fs in os.walk(self.folder):
-            ds[:] = [d for d in ds if not d.startswith(".")]
-            for f in fs:
-                if f.startswith("._"): continue
-                if f.lower().endswith(RAW_EXT): files.append(os.path.join(r, f))
-                elif f.lower().endswith(".xmp"): XMPS[os.path.join(r, os.path.splitext(f)[0])] = os.path.join(r, f)
+        for top in self.folders:
+            for r, ds, fs in os.walk(top):
+                ds[:] = [d for d in ds if not d.startswith(".")]
+                for f in fs:
+                    if f.startswith("._"): continue
+                    if f.lower().endswith(RAW_EXT): files.append(os.path.join(r, f))
+                    elif f.lower().endswith(".xmp"): XMPS[os.path.join(r, os.path.splitext(f)[0])] = os.path.join(r, f)
+        files = sorted(set(files))
         files.sort()
         self.files = files
         self.names = [os.path.relpath(f, self.folder) for f in files]
@@ -398,7 +404,7 @@ class Session:
 
     def save_state(self):
         with self.lock:
-            st = {"folder": self.folder, "seen": sorted(self.seen), "pos": self.pos_name, "offsets": self.offsets,
+            st = {"folder": self.folder, "folders": self.folders, "seen": sorted(self.seen), "pos": self.pos_name, "offsets": self.offsets,
                   "undo": self.undo[-500:], "work": self.work, "started": self.started}
         atomic_write(self.state_path, json.dumps(st))
 
@@ -527,7 +533,7 @@ class Session:
             cams = {}
             for m in self.meta:
                 if m: cams[m["cam"]] = cams.get(m["cam"], 0) + 1
-            return {"folder": self.folder, "name": os.path.basename(self.folder.rstrip("/")), "photos": photos,
+            return {"folder": self.folder, "folders": self.folders, "name": self.name, "photos": photos,
                     "ready": self.meta_done == len(self.files), "meta": getattr(self, "meta_count", 0), "previews": self.prev_done, "total": len(self.files),
                     "pos": self.pos_name, "cams": cams, "offsets": self.offsets, "work": round(self.work),
                     "series": len(ser)}
@@ -588,7 +594,7 @@ def export(sess, dest, who, src_disk=""):
         EXPORT["bad"] = bad
         h = json.load(open(HISTORY)) if os.path.exists(HISTORY) else []
         disk = dest.split("/")[2] if dest.startswith("/Volumes/") else T("Ten Mac", "This Mac")
-        h.insert(0, {"date": time.strftime("%Y-%m-%d %H:%M"), "wesele": os.path.basename(sess.folder.rstrip("/")),
+        h.insert(0, {"date": time.strftime("%Y-%m-%d %H:%M"), "wesele": sess.name,
                      "kto": who, "wybrane": len(idx), "wszystkie": len(sess.files), "dysk": disk, "folder": dest,
                      "zrodlo": sess.folder, "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
         atomic_write(HISTORY, json.dumps(h, ensure_ascii=False, indent=1))
@@ -668,8 +674,9 @@ class H(BaseHTTPRequestHandler):
         if u.path in ("/api/open", "/api/mark", "/api/export", "/api/undo") and not lic_ok():
             return self.send(403, {"error": T("Abonament nieaktywny.", "Subscription inactive."), "license": True})
         if u.path == "/api/open":
-            f = b.get("folder", "")
-            if not os.path.isdir(f): return self.send(400, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
+            f = b.get("folders") or b.get("folder", "")
+            for x in (f if isinstance(f, list) else [f]):
+                if not os.path.isdir(x): return self.send(400, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
             old = SESS["s"]
             if old:
                 try: old.save_state()

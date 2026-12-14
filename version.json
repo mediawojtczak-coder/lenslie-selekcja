@@ -1,9 +1,9 @@
 {
- "version": "0.19",
+ "version": "0.20",
  "files": {
-  "selekcja.py": "d4b07dcb8042dd39936c90c1e137013df683da4bdd4208ced06e97b109821427",
-  "selekcja.html": "c5faba0e9694ed1bb00005323e8db30fa2a8cd39525cc2cf7c205f0139e3485c"
+  "selekcja.py": "3b8c3ef5689105a729688960819021f3cd4b3f3a927af18593d61587b1bcde30",
+  "selekcja.html": "6ed6fa0a3d6f6000b7c53312c3c7b801240099e36a5c7dea2292a39e9e29b202"
  },
- "notes": "Możesz otworzyć inne wesele, nawet gdy poprzednie jeszcze się wczytuje – program przerywa wczytywanie starego. Na głównym poziomie dysku nie da się już przez pomyłkę otworzyć całego dysku.",
- "notes_en": "You can open another session even while the previous one is still loading – loading of the old one stops. Opening a whole drive by mistake from its top level is no longer possible."
+ "notes": "Kilka folderów naraz: zaznacz je Cmd+klik albo Ctrl+klik w panelu po lewej i kliknij „Otwórz razem” – wszystkie zdjęcia będą na jednej linii, po czasie. Nowe wesele zaczyna się od pierwszego zdjęcia po ułożeniu według czasu.",
+ "notes_en": "Several folders at once: select them with Cmd+click or Ctrl+click in the left panel and click “Open together” – all photos on one timeline, in time order. A new session starts at the first photo after sorting by time."
 }

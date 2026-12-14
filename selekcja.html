@@ -16,6 +16,8 @@ button:disabled{opacity:.4;cursor:default}
 #side .sb{flex:1;overflow:auto;padding:0 8px 12px}
 #side .sb .row{background:transparent;padding:7px 8px;margin:0;border-radius:8px;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #side .sb .row:hover{background:var(--p2)}#side .sb .row.cur{background:var(--p2);outline:1.5px solid var(--gr)}
+#side .sb .row.sel{outline:1.5px solid var(--gr);background:rgba(93,202,165,.12)}
+#side .selbar{position:sticky;top:0;z-index:2;background:var(--p1);padding:6px 0 8px;display:flex;flex-direction:column;gap:6px}
 #side .sec{color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:10px 8px 4px}
 #side .path{color:var(--mu);font-size:11px;margin:4px 8px 6px;word-break:break-all}
 #side.min{flex-basis:44px;width:44px}#side.min .sb,#side.min .sh b,#side.min .sh #sPick{display:none}#side.min .sh{padding:12px 6px;justify-content:center}
@@ -119,38 +121,41 @@ function toast(t){const e=$('#toast');e.textContent=t;e.style.display='inline-fl
 function fmtT(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function gb(b){return (b/1e9).toFixed(b>1e11?0:1).replace('.',EN?'.':',')+' GB';}
 // ---------- start ----------
-let curDir='',sideDisks=null;
+let curDir='',sideDisks=null;const selDirs=new Set();
 async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''));curDir=r.p;const b=$('#browser');
  if(!sideDisks)sideDisks=await api('/api/disks').catch(()=>[]);
- const cur=(S&&S.folder)||'';
- b.innerHTML=`<div class="sec">${L('Dyski','Drives')}</div>`+sideDisks.map(d=>`<div class="row${r.p.startsWith(d.path)?' on':''}" data-p="${d.path}" title="${d.path}">💾 ${d.name}</div>`).join('')+
+ const curSet=new Set((S&&(S.folders||[S.folder]))||[]);
+ const nm=x=>x.replace(/\/$/,'').split('/').pop();
+ b.innerHTML=(selDirs.size?`<div class="selbar"><div style="color:var(--mu);font-size:11px;margin:0 8px">${L('Zaznaczone foldery','Selected folders')}: ${[...selDirs].map(nm).join(', ')}</div><div style="display:flex;gap:6px;margin:0 4px"><button class="pri" id="openSel" style="flex:1">${L(`Otwórz razem (${selDirs.size})`,`Open together (${selDirs.size})`)}</button><button id="clrSel" title="${L('Wyczyść','Clear')}">✕</button></div></div>`:'')+`<div class="sec">${L('Dyski','Drives')}</div>`+sideDisks.map(d=>`<div class="row${r.p.startsWith(d.path)?' on':''}" data-p="${d.path}" title="${d.path}">💾 ${d.name}</div>`).join('')+
   `<div class="sec">${L('Foldery','Folders')}</div><div class="path">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← ${L('W górę','Up')}</div>`:'')+
   (r.raw_all||r.raw?`<div class="row cur" id="openHere" style="color:var(--gr)" title="${L('Razem z podfolderami','Including subfolders')}">▶ ${L(`Otwórz ten folder (${r.raw_all||r.raw} RAW)`,`Open this folder (${r.raw_all||r.raw} RAW)`)}</div>`:'')+
-  r.dirs.map(d=>{const fp=r.p.replace(/\/$/,'')+'/'+d;const n=(r.sub||{})[d];return `<div class="row${fp===cur?' cur':''}" data-p="${fp}" title="${d}">📁 ${d}${n?` <span style="color:var(--mu);margin-left:auto">${n}</span>`:''}</div>`;}).join('')+
+  r.dirs.map(d=>{const fp=r.p.replace(/\/$/,'')+'/'+d;const n=(r.sub||{})[d];return `<div class="row dir${curSet.has(fp)?' cur':''}${selDirs.has(fp)?' sel':''}" data-p="${fp}" title="${d} – ${L('Cmd/Ctrl+klik: zaznacz kilka','Cmd/Ctrl+click: select several')}">${selDirs.has(fp)?'✓':'📁'} ${d}${n?` <span style="color:var(--mu);margin-left:auto">${n}</span>`:''}</div>`;}).join('')+
   (r.dirs.length?'':`<div class="path">${L('Brak podfolderów','No subfolders')}</div>`);
- b.querySelectorAll('.row[data-p]').forEach(e=>e.onclick=()=>browse(e.dataset.p));
+ const tog=e=>{const fp=e.dataset.p;selDirs.has(fp)?selDirs.delete(fp):selDirs.add(fp);browse(curDir);};
+ b.querySelectorAll('.row[data-p]').forEach(e=>{e.onclick=ev=>{if(e.classList.contains('dir')&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();tog(e);return;}browse(e.dataset.p);};if(e.classList.contains('dir'))e.oncontextmenu=ev=>{ev.preventDefault();tog(e);};});
+ if(selDirs.size){$('#openSel').onclick=()=>{const f=[...selDirs];selDirs.clear();openFolder(f);};$('#clrSel').onclick=()=>{selDirs.clear();browse(curDir);};}
  if(r.raw_all||r.raw)$('#openHere').onclick=()=>openFolder(r.p);}
 function sideMin(on){$('#side').classList.toggle('min',on);try{localStorage.setItem('sideMin',on?'1':'0');}catch(e){}if(P.length)setTimeout(show,60);}
 $('#sTog').onclick=()=>sideMin(!$('#side').classList.contains('min'));
-let opening=false;async function openFolder(f){if(opening)return;opening=true;const oh=$('#openHere');if(oh)oh.textContent=L('Otwieram…','Opening…');let r;try{r=await api('/api/open',{folder:f});}finally{opening=false;}if(r.license){licRecheck();return;}if(r.error){toast(r.error);return;}filt=false;cur=0;await load(true);sideMin(true);}
+let opening=false;async function openFolder(f){if(opening)return;opening=true;const oh=$('#openHere');if(oh)oh.textContent=L('Otwieram…','Opening…');let r;try{r=await api('/api/open',Array.isArray(f)?{folders:f}:{folder:f});}finally{opening=false;}if(r.license){licRecheck();return;}if(r.error){toast(r.error);return;}filt=false;cur=0;await load(true);sideMin(true);}
 $('#sPick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);};
-async function load(first){S=await api('/api/state');applyLang();
+async function load(first){S=await api('/api/state');applyLang();if(first)userMoved=false;
  if(S.updated){setTimeout(()=>modal(`<h2>${L('Zaktualizowano do wersji','Updated to version')} ${S.updated.na}</h2><p>${((EN?S.updated.co_en:'')||S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>${L('Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.','Your picks, history and the place where you stopped are unchanged.')}</p><div class="btns"><button class="pri" data-close="1">OK</button></div>`),300);}
  $('#ver').textContent=L('wersja ','version ')+(S.version||'');$('#empty').style.display=S.photos?'none':'flex';$('#stage').classList.toggle('nofoto',!S.photos);if(!S.photos){P=[];sideMin(false);browse('');return;}
- if(first){browse(S.folder.replace(/\/[^\/]+\/?$/,'')||'/');sideMin(true);}
+ if(first){browse((S.folders&&S.folders.length>1)?S.folder:(S.folder.replace(/\/[^\/]+\/?$/,'')||'/'));sideMin(true);}
  P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);
  if(first){const k=P.findIndex(p=>p.n===(S.pos||'').split('/').pop());
-  if(k>0){cur=k;modal(`<h2>${L('Wrócić w to samo miejsce?','Continue where you left off?')}</h2><p>${L(`Ostatnio skończyłaś na zdjęciu ${k+1} z ${P.length}. Wszystkie oznaczenia są zapisane.`,`Last time you stopped at photo ${k+1} of ${P.length}. All picks are saved.`)}</p><div class="btns"><button id="rS">${L('Od początku','From the start')}</button><button class="pri" id="rY">${L('Wróć do','Go to')} ${k+1}</button></div>`);
+  if(k>0){cur=k;userMoved=true;modal(`<h2>${L('Wrócić w to samo miejsce?','Continue where you left off?')}</h2><p>${L(`Ostatnio skończyłaś na zdjęciu ${k+1} z ${P.length}. Wszystkie oznaczenia są zapisane.`,`Last time you stopped at photo ${k+1} of ${P.length}. All picks are saved.`)}</p><div class="btns"><button id="rS">${L('Od początku','From the start')}</button><button class="pri" id="rY">${L('Wróć do','Go to')} ${k+1}</button></div>`);
    $('#rY').onclick=()=>{closeM();show();};$('#rS').onclick=()=>{cur=0;closeM();show();};}else cur=0;}
  wasReady=S.ready;show();poll();}
-let wasReady=null;
+let wasReady=null,userMoved=false;
 async function verPoll(){try{const s=await api('/api/state');if(s.newver){$('#newvt').textContent=L('Jest nowa wersja ','New version available: ')+s.newver;$('#newv').style.display='inline-flex';}}catch(e){}setTimeout(verPoll,600000);}
 setTimeout(verPoll,60000);
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='newvb'){api('/api/restart',{});$('#newvt').textContent=L('Uruchamiam nową wersję…','Starting the new version…');}});
 async function poll(){const r=await api('/api/progress');const a=[];
  if(!r.ready)a.push(`${L('Układam według czasu','Sorting by time')} ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`${L('Podglądy','Previews')} ${r.previews} / ${r.total}`);
  $('#cPrev').textContent=a.join(' · ');$('#cPrev').style.display=a.length?'':'none';
- if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));}
+ if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=userMoved?Math.max(0,P.findIndex(p=>p.n===name)):0;show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));}
  wasReady=r.ready;if(!r.ready||r.previews<r.total)setTimeout(poll,1500);}
 // ---------- widok ----------
 function vis(){return filt?P.map((p,k)=>k).filter(k=>P[k].pick):P.map((p,k)=>k);}
@@ -172,16 +177,16 @@ function strip(){const el=$('#strip'),W=el.clientWidth,tw=114,g=6,n=Math.ceil(W/
  const v=vis();let ci=v.indexOf(cur);if(ci<0)ci=0;soff=Math.max(-ci,Math.min(v.length-1-ci,soff));ci+=soff;
  for(let k=-c;k<=c;k++){const vi=ci+k;if(vi<0||vi>=v.length)continue;const p=P[v[vi]];const x=W/2-tw/2+k*(tw+g);
   h+=`<div class="th${v[vi]===cur?' cur':''}" data-k="${v[vi]}" style="left:${x}px;width:${tw}px"><img loading="lazy" src="/img/th/${p.i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${p.pick?'var(--gr)':'transparent'}"></div>${p.seen?'':`<span class="sn" style="background:var(--am)" title="${L('nieobejrzane','not viewed')}"></span>`}</div>`;}
- el.innerHTML=h;el.querySelectorAll('.th').forEach(e=>e.onclick=()=>{cur=+e.dataset.k;show();});}
+ el.innerHTML=h;el.querySelectorAll('.th').forEach(e=>e.onclick=()=>{userMoved=true;cur=+e.dataset.k;show();});}
 function mapDraw(){const c=$('#mapc'),W=c.clientWidth,H=c.clientHeight;c.width=W*2;c.height=H*2;const x=c.getContext('2d');x.scale(2,2);
  x.fillStyle='#232327';x.fillRect(0,0,W,H);const n=P.length;
  x.fillStyle='#3a3a40';P.forEach((p,k)=>{if(p.seen)x.fillRect(k/n*W,0,Math.max(1,W/n),H);});
  x.fillStyle='#5DCAA5';P.forEach((p,k)=>{if(p.pick)x.fillRect(k/n*W,0,Math.max(1.2,W/n),H);});
  x.fillStyle='#fff';x.fillRect(cur/n*W-1,0,2,H);}
 $('#strip').addEventListener('wheel',e=>{e.preventDefault();const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;wacc+=d;const step=e.deltaMode===1?1:40;while(Math.abs(wacc)>=step){soff+=Math.sign(wacc);wacc-=Math.sign(wacc)*step;}strip();},{passive:false});
-$('#map').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();cur=Math.min(P.length-1,Math.floor((e.clientX-r.left)/r.width*P.length));show();};
+$('#map').onclick=e=>{userMoved=true;const r=e.currentTarget.getBoundingClientRect();cur=Math.min(P.length-1,Math.floor((e.clientX-r.left)/r.width*P.length));show();};
 function markSeen(ids,pos){ids.forEach(i=>{seenQ.add(i);P[byI[i]].seen=true;});api('/api/seen',{idx:[...seenQ],pos});seenQ.clear();header();}
-function move(d){const v=vis();let k=v.indexOf(cur);if(k<0){k=v.findIndex(x=>x>cur);if(k<0)k=v.length-1;}else k=Math.max(0,Math.min(v.length-1,k+d));if(v.length){cur=v[k];show();}}
+function move(d){userMoved=true;const v=vis();let k=v.indexOf(cur);if(k<0){k=v.findIndex(x=>x>cur);if(k<0)k=v.length-1;}else k=Math.max(0,Math.min(v.length-1,k+d));if(v.length){cur=v[k];show();}}
 async function setPick(k,pick){const p=P[k];if(p.pick===pick)return;p.pick=pick;api('/api/mark',{i:p.i,pick});if(serOpen)serDraw();else if(cmpOn){header();cmpDraw();}else show();}
 async function undo(){const r=await api('/api/undo',{});if(r.i==null){toast(L('Nie ma czego cofnąć','Nothing to undo'));return;}const k=byI[r.i];P[k].pick=r.pick;cur=k;toast(L('Cofnięto','Undone'));if(serOpen)serDraw();else show();}
 $('#tG').onclick=()=>{filt=!filt;if(filt&&!P[cur].pick)move(0);else show();};
