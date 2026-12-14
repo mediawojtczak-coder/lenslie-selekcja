@@ -1,9 +1,9 @@
 {
- "version": "0.23",
+ "version": "0.24",
  "files": {
-  "selekcja.py": "da7f88780de9a13ff740c932b2a68c86f54582945a4c1e1d210fbf1fe9803b7c",
+  "selekcja.py": "aeaee199942c39681a937af8d397cf6b53e0a4c33a678258fb1b839adfb37580",
   "selekcja.html": "9ee83457c2fbe706f2f9e4505be7d57d9e8225e0fe680168473a26efc86114cb"
  },
- "notes": "Poprawki pod Windows (polskie znaki w plikach programu). Na Macu bez zmian w działaniu.",
- "notes_en": "Windows fixes (special characters in program files). No changes in how it works on Mac."
+ "notes": "Windows: ikona programu na pasku zadań, bez ukrytych folderów systemowych na liście. Na Macu bez zmian.",
+ "notes_en": "Windows: program icon in the taskbar, no hidden system folders in the list. No changes on Mac."
 }

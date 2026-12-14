@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.23"
+VERSION = "0.24"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,6 +31,14 @@ WIN32 = sys.platform == "win32"
 def fs(p):
     """Ścieżka dla okna programu: zawsze z „/” (Windows też je rozumie)."""
     return str(p).replace("\\", "/") if p else p
+
+def win_hidden(p):
+    """Windows: foldery ukryte i systemowe (AppData, Cookies, „Application Data” itp.) nie pokazują się na liście."""
+    if not WIN32: return False
+    try:
+        a = os.stat(p, follow_symlinks=False).st_file_attributes
+        return bool(a & (0x2 | 0x4 | 0x400))   # HIDDEN | SYSTEM | REPARSE_POINT (stare skróty folderów)
+    except Exception: return False
 
 def disk_of(p):
     """Nazwa dysku, na którym leży ścieżka (do historii i okna eksportu)."""
@@ -682,7 +690,7 @@ class H(BaseHTTPRequestHandler):
             p = unquote(q.get("p", [""])[0]) or ("/Volumes" if os.path.isdir("/Volumes") else os.path.expanduser("~"))
             if WIN32 and re.fullmatch(r"[A-Za-z]:", p): p += "/"
             try:
-                ds = sorted([d for d in os.listdir(p) if os.path.isdir(os.path.join(p, d)) and not d.startswith((".", "$"))], key=str.lower)
+                ds = sorted([d for d in os.listdir(p) if os.path.isdir(os.path.join(p, d)) and not d.startswith((".", "$")) and not win_hidden(os.path.join(p, d))], key=str.lower)
                 nraw = sum(1 for f in os.listdir(p) if f.lower().endswith(RAW_EXT) and not f.startswith("._"))
             except Exception as e: return self.send(200, {"p": fs(p), "parent": fs(os.path.dirname(p.rstrip("/\\")) or p), "dirs": [], "raw": 0, "error": str(e)})
             # RAW-y w podfolderach (np. „Aparat 1”, „Aparat 2”, drugi fotograf) – do 2 poziomów w dół, z limitem
@@ -828,6 +836,11 @@ def main():
                 info = NSBundle.mainBundle().infoDictionary()
                 info["CFBundleName"] = "Lenslie Select"; info["CFBundleDisplayName"] = "Lenslie Select"
             except Exception as e: log("nazwa:", repr(e))
+        if WIN32:
+            try:   # własna ikona na pasku zadań zamiast ikony Pythona
+                import ctypes
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lenslie.Select")
+            except Exception as e: log("appid:", repr(e))
         import webview
         # okno w tej samej wielkości i miejscu, w jakim zostało zamknięte (pierwszy raz: prawie cały ekran)
         geo_p = os.path.join(SUPPORT, "okno.json"); geo = {}
@@ -867,7 +880,23 @@ def main():
                 ic = next((c for c in (os.path.join(HERE, "AppIcon.icns"), os.path.join(os.getcwd(), "AppIcon.icns")) if os.path.exists(c)), "")
                 if os.path.exists(ic): NSApplication.sharedApplication().setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(ic))
             except Exception as e: log("ikona:", repr(e))
+        def win_icon():
+            try:
+                import ctypes
+                ico = os.path.join(HERE, "AppIcon.ico")
+                if not os.path.exists(ico): return
+                u = ctypes.windll.user32
+                for _ in range(40):
+                    hwnd = u.FindWindowW(None, "Lenslie Select")
+                    if hwnd: break
+                    time.sleep(0.25)
+                if not hwnd: return
+                for size, which in ((16, 0), (32, 1), (256, 1)):
+                    h = u.LoadImageW(None, ico, 1, size, size, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
+                    if h: u.SendMessageW(hwnd, 0x80, which, h)        # WM_SETICON (0 = mała, 1 = duża)
+            except Exception as e: log("ikona win:", repr(e))
         def on_start():
+            if WIN32: threading.Thread(target=win_icon, daemon=True).start()
             set_icon()
             try:
                 from AppKit import NSApplication

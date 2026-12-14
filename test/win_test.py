@@ -56,6 +56,10 @@ try:
     ImageGrab.grab().save(OUT / "okno.png"); L("zrzut okna zapisany")
 except Exception as e: L("zrzut BŁĄD:", repr(e))
 L("okno działa:", g.poll() is None)
+try:
+    l2 = api(8766, "/api/ls?p=" + urllib.parse.quote(os.environ["USERPROFILE"].replace("\\", "/")))
+    L("home dirs:", l2["dirs"])
+except Exception as e: L("ls home BŁĄD:", repr(e))
 g.kill()
 (OUT / "wynik.txt").write_text("\n".join(log), encoding="utf-8")
 sys.exit(0 if ok else 1)
