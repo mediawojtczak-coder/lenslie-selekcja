@@ -1,0 +1,40 @@
+name: Test na Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: ["test/**", ".github/workflows/windows-test.yml"]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalacja uv
+        shell: pwsh
+        run: irm https://astral.sh/uv/install.ps1 | iex
+      - name: Przykładowe zdjęcia RAW (CC0, raw.pixls.us)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\Desktop" | Out-Null
+          $d = "$env:RUNNER_TEMP\Wesele testowe\Aparat 1"; New-Item -ItemType Directory -Force -Path $d | Out-Null
+          $urls = @(
+            "https://raw.pixls.us/getfile.php/5012/nice/Canon%20-%20EOS%20R6%20-%2014bit%20(3:2).CR3",
+            "https://raw.pixls.us/getfile.php/4398/nice/Canon%20-%20EOS%20R5%20-%2014bit%20(3:2).CR3",
+            "https://raw.pixls.us/getfile.php/3810/nice/Nikon%20-%20Z%206%20-%2014bit-compressed%20(Lossy%20after%20split).NEF",
+            "https://raw.pixls.us/getfile.php/4174/nice/Sony%20-%20ILCE-7M3%20-%2014bit%20(3:2).ARW"
+          )
+          $i = 0
+          foreach ($u in $urls) { $i++; $ext = [IO.Path]::GetExtension(($u -split '\?')[0]); try { Invoke-WebRequest -Uri $u -OutFile "$d\IMG_$i$ext" -TimeoutSec 120 } catch { Write-Host "pominięto $u" } }
+          Get-ChildItem $d
+          "SAMPLES=$env:RUNNER_TEMP\Wesele testowe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Test programu
+        shell: pwsh
+        run: |
+          $env:UV = "$env:USERPROFILE\.local\bin\uv.exe"
+          $env:OUT = "$env:RUNNER_TEMP\wynik"
+          & $env:UV run --with pillow python test/win_test.py
+      - name: Wyniki
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wynik-windows
+          path: ${{ runner.temp }}/wynik
