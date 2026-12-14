@@ -39,6 +39,9 @@ button:disabled{opacity:.4;cursor:default}
 #strip .th img{width:100%;height:100%;object-fit:cover;display:block}
 #strip .th .r{position:absolute;inset:0;border-radius:7px}
 #strip .th .sn{position:absolute;bottom:3px;right:3px;width:7px;height:7px;border-radius:50%}
+#strip .th .ai,#sgrid .t .ai{position:absolute;top:4px;right:4px;font-size:9px;font-weight:700;line-height:14px;padding:0 4px;border-radius:4px;color:#fff;letter-spacing:.02em}
+.ai.y{background:var(--bl)}.ai.n{background:rgba(226,75,74,.85)}.ai.q{background:rgba(120,120,128,.85)}
+.aist{display:inline-flex;align-items:center;gap:6px;color:#cfd6e4}
 #strip .th.cur{outline:2px solid #fff;outline-offset:2px}
 #map{height:14px;margin:0 16px 12px;position:relative;cursor:pointer}
 #map canvas{width:100%;height:100%;display:block;border-radius:4px}
@@ -84,11 +87,11 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
   <svg width="38" height="38" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#2a2a2e" stroke-width="4"/><circle id="ringp" cx="18" cy="18" r="15" fill="none" stroke="#5DCAA5" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 18 18)"/></svg>
   <div id="title"><b id="wname">–</b><span id="wsub">–</span></div><span id="ver2" style="color:#55555b;font-size:11px"></span>
   <div class="tiles">
-   <div class="tile off" title="Propozycje AI – w przygotowaniu" data-en-title="AI suggestions – coming soon"><div class="n">–</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--bl)&quot;&gt;&lt;/span&gt;AI picks"><span class="dot" style="background:var(--bl)"></span>Wybór AI</div></div>
+   <div class="tile off" id="tA" title="Zdjęcia, które AI by wybrało – kliknij, żeby zobaczyć tylko je" data-en-title="Photos the AI would pick – click to see only these"><div class="n" id="nA">–</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--bl)&quot;&gt;&lt;/span&gt;AI picks"><span class="dot" style="background:var(--bl)"></span>Wybór AI</div></div>
    <div class="tile" id="tG"><div class="n" id="nG">0</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--gr)&quot;&gt;&lt;/span&gt;Picked"><span class="dot" style="background:var(--gr)"></span>Wybrane</div></div>
-   <div class="tile off" title="Odrzuty AI – w przygotowaniu" data-en-title="AI rejects – coming soon"><div class="n">–</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--rd)&quot;&gt;&lt;/span&gt;AI rejected"><span class="dot" style="background:var(--rd)"></span>Odrzucone AI</div></div>
+   <div class="tile off" id="tR" title="Zdjęcia, które AI by odrzuciło – kliknij, żeby zobaczyć tylko je" data-en-title="Photos the AI would reject – click to see only these"><div class="n" id="nR">–</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--rd)&quot;&gt;&lt;/span&gt;AI rejected"><span class="dot" style="background:var(--rd)"></span>Odrzucone AI</div></div>
   </div>
-  <button id="bTime" data-en="Camera time">Czas aparatów</button><button id="bHist" data-en="History">Historia</button><button id="bKeys" title="Ustawienia" data-en-title="Settings" aria-label="Ustawienia" style="width:34px;padding:7px 0;display:inline-flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="pri" id="bDone">Gotowe</button>
+  <button id="bTime" data-en="Camera time">Czas aparatów</button><button id="bHist" data-en="History">Historia</button><button id="bKeys" title="Ustawienia" data-en-title="Settings" aria-label="Ustawienia" style="width:34px;padding:7px 0;display:inline-flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button id="bAI" style="display:none;background:var(--bl);color:#fff;font-weight:600"></button><button class="pri" id="bDone">Gotowe</button>
  </div>
  <div id="stage"><div id="empty"><h2>Lenslie Select</h2><div data-en="Choose a folder with the whole session on the left (all RAW files from your cards).&lt;br&gt;Original files are never changed.">Wybierz po lewej folder z całym weselem (wszystkie RAW-y z kart).<br>Oryginalne pliki nie są zmieniane.</div><span id="ver" style="font-size:11px"></span></div><img id="big" alt="" style="cursor:zoom-in"><div id="zoom" class="zoom"><img id="zimg" alt=""></div><div id="ring"></div>
   <div id="cmp"><div class="pane" id="pA"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div><div class="pane" id="pB"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div></div>
@@ -115,7 +118,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
 const $=s=>document.querySelector(s);let EN=false,LOC='pl-PL';const L=(pl,en)=>EN?en:pl;
 let LIC=null;
 function applyLang(){EN=((S&&S.lang)||(LIC&&LIC.lang))==='en';LOC=EN?'en-GB':'pl-PL';document.documentElement.lang=EN?'en':'pl';document.querySelectorAll('[data-en]').forEach(e=>{if(e.dataset.pl==null)e.dataset.pl=e.innerHTML;e.innerHTML=EN?e.dataset.en:e.dataset.pl;});document.querySelectorAll('[data-en-title]').forEach(e=>{if(e.dataset.plTitle==null)e.dataset.plTitle=e.title;e.title=EN?e.dataset.enTitle:e.dataset.plTitle;});}
-let soff=0,wacc=0,S=null,P=[],cur=0,filt=false,byI={},seenQ=new Set(),seenT=null,serOpen=null,serHov=0;
+let soff=0,wacc=0,S=null,P=[],cur=0,filt='',aiVer=-1,byI={},seenQ=new Set(),seenT=null,serOpen=null,serHov=0;
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='inline-flex';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200);}
 function fmtT(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
@@ -137,7 +140,7 @@ async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''
  if(r.raw_all||r.raw)$('#openHere').onclick=()=>openFolder(r.p);}
 function sideMin(on){$('#side').classList.toggle('min',on);try{localStorage.setItem('sideMin',on?'1':'0');}catch(e){}if(P.length)setTimeout(show,60);}
 $('#sTog').onclick=()=>sideMin(!$('#side').classList.contains('min'));
-let opening=false;async function openFolder(f){if(opening)return;opening=true;const oh=$('#openHere');if(oh)oh.textContent=L('Otwieram…','Opening…');let r;try{r=await api('/api/open',Array.isArray(f)?{folders:f}:{folder:f});}finally{opening=false;}if(r.license){licRecheck();return;}if(r.error){toast(r.error);return;}filt=false;cur=0;await load(true);sideMin(true);}
+let opening=false;async function openFolder(f){if(opening)return;opening=true;const oh=$('#openHere');if(oh)oh.textContent=L('Otwieram…','Opening…');let r;try{r=await api('/api/open',Array.isArray(f)?{folders:f}:{folder:f});}finally{opening=false;}if(r.license){licRecheck();return;}if(r.error){toast(r.error);return;}filt='';cur=0;await load(true);sideMin(true);}
 $('#sPick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);};
 async function load(first){S=await api('/api/state');applyLang();if(first)userMoved=false;
  if(S.updated){setTimeout(()=>modal(`<h2>${L('Zaktualizowano do wersji','Updated to version')} ${S.updated.na}</h2><p>${((EN?S.updated.co_en:'')||S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>${L('Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.','Your picks, history and the place where you stopped are unchanged.')}</p><div class="btns"><button class="pri" data-close="1">OK</button></div>`),300);}
@@ -152,17 +155,26 @@ let wasReady=null,userMoved=false;
 async function verPoll(){try{const s=await api('/api/state');if(s.newver){$('#newvt').textContent=L('Jest nowa wersja ','New version available: ')+s.newver;$('#newv').style.display='inline-flex';}}catch(e){}setTimeout(verPoll,600000);}
 setTimeout(verPoll,60000);
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='newvb'){api('/api/restart',{});$('#newvt').textContent=L('Uruchamiam nową wersję…','Starting the new version…');}});
-async function poll(){const r=await api('/api/progress');const a=[];
- if(!r.ready)a.push(`${L('Układam według czasu','Sorting by time')} ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`${L('Podglądy','Previews')} ${r.previews} / ${r.total}`);
- $('#cPrev').textContent=a.join(' · ');$('#cPrev').style.display=a.length?'':'none';
- if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=userMoved?Math.max(0,P.findIndex(p=>p.n===name)):0;show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));}
- wasReady=r.ready;if(!r.ready||r.previews<r.total)setTimeout(poll,1500);}
+let pollT=null;
+async function poll(){clearTimeout(pollT);let r;try{r=await api('/api/progress');}catch(e){pollT=setTimeout(poll,4000);return;}const a=[];
+  if(!r.ready)a.push(`${L('Układam według czasu','Sorting by time')} ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`${L('Podglądy','Previews')} ${r.previews} / ${r.total}`);
+  const ai=r.ai;if(ai&&ai.on&&r.ready&&ai.done<ai.total)a.push(`${L('Analiza AI','AI analysis')} ${ai.done} / ${ai.total}`);
+  $('#cPrev').textContent=a.join(' · ');$('#cPrev').style.display=a.length?'':'none';
+  if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=userMoved?Math.max(0,P.findIndex(p=>p.n===name)):0;show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));aiVer=(S.ai||{}).ver;}
+  else if(ai&&ai.ver!==aiVer&&P.length){aiVer=ai.ver;aiRefresh();}
+  wasReady=r.ready;pollT=setTimeout(poll,a.length?1500:8000);}
+async function aiRefresh(){const name=P[cur]&&P[cur].n;const s=await api('/api/state');if(!s.photos||s.photos.length!==P.length)return;
+  S=s;const m={};s.photos.forEach(p=>m[p.i]=p);P.forEach(p=>{const q=m[p.i];if(q){p.ai=q.ai;p.ap=q.ap;}});
+  if(serOpen)serDraw();else if(cmpOn){header();cmpDraw();}else if(zoomOn){header();strip();}else show();}
 // ---------- widok ----------
-function vis(){return filt?P.map((p,k)=>k).filter(k=>P[k].pick):P.map((p,k)=>k);}
+const FILT={g:p=>p.pick,ay:p=>p.ai==='y',an:p=>p.ai==='n'};
+function vis(){const f=FILT[filt];return f?P.map((p,k)=>k).filter(k=>f(P[k])):P.map((p,k)=>k);}
+function aiTag(p){if(!p.ai)return'';return `<span class="ai ${p.ai==='?'?'q':p.ai}">${p.ai==='y'?'AI':p.ai==='n'?'AI ✕':'AI ?'}</span>`;}
 function show(){if(!P.length)return;soff=0;const p=P[cur];
  $('#big').src='/img/big/'+p.i;
  const col=p.pick?'var(--gr)':'transparent';$('#ring').style.boxShadow=`inset 0 0 0 3px ${col}`;
- $('#cStat').innerHTML=p.pick?'<span class="dot" style="background:var(--gr)"></span>'+L('Wybrane','Picked'):'<span class="dot" style="background:var(--mu)"></span>'+L('Bez wyboru','Not picked');
+ $('#cStat').innerHTML=(p.pick?'<span class="dot" style="background:var(--gr)"></span>'+L('Wybrane','Picked'):'<span class="dot" style="background:var(--mu)"></span>'+L('Bez wyboru','Not picked'))+
+  (p.ai?`<span style="color:#55555b">·</span><span class="aist"><span class="dot" style="background:${p.ai==='y'?'var(--bl)':p.ai==='n'?'var(--rd)':'var(--mu)'}"></span>${p.ai==='y'?L('AI: wybrałbym','AI: would pick'):p.ai==='n'?L('AI: odrzuciłbym','AI: would reject'):L('AI: do sprawdzenia','AI: check this')}</span>`:'');
  $('#cInfo').innerHTML=`<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span>${cur+1} / ${P.length} · ${p.n} · ${p.cam.split(' · ')[0]} · ${fmtT(p.t)}</span>${p.ex?`<span style="font-size:11px;color:#b5b5ba">${p.ex}</span>`:''}</span>`;
  const sk=p.s;if(sk>=0){const mem=P.filter(x=>x.s===sk);$('#cSer').style.display='';$('#cSer').innerHTML=`${L('Seria','Series')} · ${mem.length} ${L('ujęć','shots')} <span class="kb">S</span>`;}else $('#cSer').style.display='none';
  for(let d=1;d<=6;d++){const q=P[cur+d];if(q){const im=new Image();im.src='/img/big/'+q.i;}}
@@ -171,12 +183,16 @@ function show(){if(!P.length)return;soff=0;const p=P[cur];
  header();strip();mapDraw();}
 function header(){$('#ver2').textContent='v'+(S.version||'');const n=P.filter(p=>p.pick).length,s=P.filter(p=>p.seen).length;$('#nG').textContent=n;$('#wname').textContent=S.name;
  $('#wsub').textContent=`${L('Obejrzane','Viewed')} ${s.toLocaleString(LOC)} ${L('z','of')} ${P.length.toLocaleString(LOC)}`+(S.series?` · ${S.series} ${L('serii','series')}`:'');
- $('#ringp').setAttribute('stroke-dashoffset',(94.25*(1-s/P.length)).toFixed(1));$('#tG').classList.toggle('on',filt);
- $('#bDone').textContent=filt?L(`Eksportuj ${n} zielonych`,`Export ${n} picked`):L('Gotowe','Done');}
+ $('#ringp').setAttribute('stroke-dashoffset',(94.25*(1-s/P.length)).toFixed(1));$('#tG').classList.toggle('on',filt==='g');
+ const ay=P.filter(p=>p.ai==='y').length,an=P.filter(p=>p.ai==='n').length,aon=!!(S.ai&&S.ai.on),has=aon&&P.some(p=>p.ai);
+ $('#nA').textContent=has?ay:'–';$('#nR').textContent=has?an:'–';['tA','tR'].forEach(id=>$('#'+id).classList.toggle('off',!has));
+ $('#tA').classList.toggle('on',filt==='ay');$('#tR').classList.toggle('on',filt==='an');
+ const toAdd=P.filter(p=>p.ai==='y'&&!p.pick).length;$('#bAI').style.display=filt==='ay'&&toAdd?'':'none';$('#bAI').textContent=L(`Zaznacz wybór AI (${toAdd})`,`Pick AI choices (${toAdd})`);
+ $('#bDone').textContent=filt==='g'?L(`Eksportuj ${n} zielonych`,`Export ${n} picked`):L('Gotowe','Done');}
 function strip(){const el=$('#strip'),W=el.clientWidth,tw=114,g=6,n=Math.ceil(W/(tw+g))+2,c=Math.floor(n/2);let h='';
  const v=vis();let ci=v.indexOf(cur);if(ci<0)ci=0;soff=Math.max(-ci,Math.min(v.length-1-ci,soff));ci+=soff;
  for(let k=-c;k<=c;k++){const vi=ci+k;if(vi<0||vi>=v.length)continue;const p=P[v[vi]];const x=W/2-tw/2+k*(tw+g);
-  h+=`<div class="th${v[vi]===cur?' cur':''}" data-k="${v[vi]}" style="left:${x}px;width:${tw}px"><img loading="lazy" src="/img/th/${p.i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${p.pick?'var(--gr)':'transparent'}"></div>${p.seen?'':`<span class="sn" style="background:var(--am)" title="${L('nieobejrzane','not viewed')}"></span>`}</div>`;}
+  h+=`<div class="th${v[vi]===cur?' cur':''}" data-k="${v[vi]}" style="left:${x}px;width:${tw}px"><img loading="lazy" src="/img/th/${p.i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${p.pick?'var(--gr)':'transparent'}"></div>${aiTag(p)}${p.seen?'':`<span class="sn" style="background:var(--am)" title="${L('nieobejrzane','not viewed')}"></span>`}</div>`;}
  el.innerHTML=h;el.querySelectorAll('.th').forEach(e=>e.onclick=()=>{userMoved=true;cur=+e.dataset.k;show();});}
 function mapDraw(){const c=$('#mapc'),W=c.clientWidth,H=c.clientHeight;c.width=W*2;c.height=H*2;const x=c.getContext('2d');x.scale(2,2);
  x.fillStyle='#232327';x.fillRect(0,0,W,H);const n=P.length;
@@ -188,8 +204,13 @@ $('#map').onclick=e=>{userMoved=true;const r=e.currentTarget.getBoundingClientRe
 function markSeen(ids,pos){ids.forEach(i=>{seenQ.add(i);P[byI[i]].seen=true;});api('/api/seen',{idx:[...seenQ],pos});seenQ.clear();header();}
 function move(d){userMoved=true;const v=vis();let k=v.indexOf(cur);if(k<0){k=v.findIndex(x=>x>cur);if(k<0)k=v.length-1;}else k=Math.max(0,Math.min(v.length-1,k+d));if(v.length){cur=v[k];show();}}
 async function setPick(k,pick){const p=P[k];if(p.pick===pick)return;p.pick=pick;api('/api/mark',{i:p.i,pick});if(serOpen)serDraw();else if(cmpOn){header();cmpDraw();}else show();}
-async function undo(){const r=await api('/api/undo',{});if(r.i==null){toast(L('Nie ma czego cofnąć','Nothing to undo'));return;}const k=byI[r.i];P[k].pick=r.pick;cur=k;toast(L('Cofnięto','Undone'));if(serOpen)serDraw();else show();}
-$('#tG').onclick=()=>{filt=!filt;if(filt&&!P[cur].pick)move(0);else show();};
+async function undo(){const r=await api('/api/undo',{});if(r.many){r.many.forEach(([i,pk])=>{if(byI[i]!=null)P[byI[i]].pick=pk;});toast(L(`Cofnięto (${r.many.length} zdjęć)`,`Undone (${r.many.length} photos)`));if(serOpen)serDraw();else show();return;}if(r.i==null){toast(L('Nie ma czego cofnąć','Nothing to undo'));return;}const k=byI[r.i];P[k].pick=r.pick;cur=k;toast(L('Cofnięto','Undone'));if(serOpen)serDraw();else show();}
+function setFilt(f){filt=filt===f?'':f;if(filt&&!FILT[filt](P[cur]))move(0);else show();}
+$('#tG').onclick=()=>setFilt('g');
+$('#tA').onclick=()=>{if(!$('#tA').classList.contains('off'))setFilt('ay');};$('#tR').onclick=()=>{if(!$('#tR').classList.contains('off'))setFilt('an');};
+$('#bAI').onclick=()=>{const ks=P.map((p,k)=>k).filter(k=>P[k].ai==='y'&&!P[k].pick);if(!ks.length)return;
+ modal(`<h2>${L(`Zaznaczyć ${ks.length} zdjęć wybranych przez AI?`,`Pick ${ks.length} photos chosen by the AI?`)}</h2><p>${L('Dostaną zielony znacznik, tak jak przy ręcznym wyborze. Jednym ⌘Z / Ctrl+Z cofniesz wszystkie naraz.','They get the green label, just like a manual pick. One ⌘Z / Ctrl+Z undoes all of them at once.')}</p><div class="btns"><button data-close="1">${L('Anuluj','Cancel')}</button><button class="pri" id="aiGo">${L('Zaznacz','Pick')}</button></div>`);
+ $('#aiGo').onclick=async()=>{closeM();ks.forEach(k=>P[k].pick=true);show();const r=await api('/api/mark_many',{idx:ks.map(k=>P[k].i),pick:true});if(r.license){licRecheck();return;}toast(L(`Zaznaczono ${r.n} zdjęć`,`Picked ${r.n} photos`));};};
 $('#cSer').onclick=()=>openSeries();
 // ---------- seria ----------
 function openSeries(){const sk=P[cur].s;if(sk<0){toast(L('To zdjęcie nie jest w serii','This photo is not part of a series'));return;}serOpen=P.map((p,k)=>k).filter(k=>P[k].s===sk);serHov=serOpen.indexOf(cur);if(serHov<0)serHov=0;$('#series').style.display='grid';
@@ -197,7 +218,7 @@ function openSeries(){const sk=P[cur].s;if(sk<0){toast(L('To zdjęcie nie jest w
 function closeSeries(){serOpen=null;$('#series').style.display='none';show();}
 function serDraw(){const m=serOpen,cols=Math.min(m.length,m.length<=6?m.length:Math.ceil(m.length/2));$('#sgrid').style.gridTemplateColumns=`repeat(${Math.min(cols,10)},minmax(0,1fr))`;
  $('#sTitle').textContent=`${L('Seria','Series')} · ${m.length} ${L('ujęć','shots')} · ${L('wybrane','picked')} ${m.filter(k=>P[k].pick).length}`;
- $('#sgrid').innerHTML=m.map((k,j)=>`<div class="t${j===serHov?' h':''}" data-j="${j}"><img src="/img/th/${P[k].i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}"></div><span class="k">${j<9?j+1:''}</span></div>`).join('');
+ $('#sgrid').innerHTML=m.map((k,j)=>`<div class="t${j===serHov?' h':''}" data-j="${j}"><img src="/img/th/${P[k].i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}"></div>${aiTag(P[k])}<span class="k">${j<9?j+1:''}</span></div>`).join('');
  $('#sgrid').querySelectorAll('.t').forEach(e=>{const j=+e.dataset.j;e.onmouseenter=()=>{serHov=j;serBig();$('#sgrid').querySelectorAll('.t').forEach(x=>x.classList.toggle('h',+x.dataset.j===j));};e.onclick=()=>{serHov=j;setPick(m[j],!P[m[j]].pick);};});
  serBig();}
 function serBig(){const k=serOpen[serHov];cur=k;$('#simg').src='/img/big/'+P[k].i;$('#sring').style.boxShadow=`inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}`;}
@@ -209,6 +230,16 @@ $('#bHist').onclick=async()=>{const h=await api('/api/history');
  modal(`<h2>${L('Historia selekcji','Culling history')}</h2><p>${L('Kliknij wiersz, żeby otworzyć folder (dysk musi być podłączony).','Click a row to open the folder (the drive must be connected).')}</p>`+(h.length?`<table><tr><th>${L('Data','Date')}</th><th>${L('Wesele','Session')}</th><th>${L('Kto','Who')}</th><th>${L('Wybrane','Picked')}</th><th>${L('Wybrane na dysku','Picks on drive')}</th><th>Folder</th><th>${L('Całość na dysku','All photos on drive')}</th><th>${L('Czas pracy','Work time')}</th><th></th></tr>`+
  h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} ${L('z','of')} ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${r.dysk_zrodla||'–'}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td><td><button class="lrb" data-p="${r.folder}" title="${L('Importuj do Lightrooma','Import to Lightroom')}" style="padding:4px 10px">Lr</button></td></tr>`).join('')+'</table>':`<p>${L('Jeszcze nic nie wyeksportowano.','Nothing exported yet.')}</p>`)+`<div class="btns"><button data-close="1">${L('Zamknij','Close')}</button></div>`);
  document.querySelectorAll('.hr').forEach(e=>e.onclick=()=>api('/api/reveal',{path:e.dataset.p}));document.querySelectorAll('.lrb').forEach(e=>e.onclick=async ev=>{ev.stopPropagation();const r=await api('/api/lightroom',{path:e.dataset.p});if(r.error)toast(r.error);else{closeM();toast(L('Otwieram Lightroom – kliknij „Importuj”','Opening Lightroom – click “Import”'));}});};
+function aiBox(){const a=(S&&S.ai)||{on:true};const nf=n=>(n||0).toLocaleString(LOC);
+ const learn=a.n?L(`Nauczone na ${nf(a.n)} Twoich decyzjach z ${a.sessions} ${a.sessions===1?'sesji':'sesji'}.`,`Learned from ${nf(a.n)} of your decisions in ${a.sessions} session${a.sessions===1?'':'s'}.`)
+  :L('Jeszcze się nie uczyło – na razie podpowiada według zasad fotografa: ostrość, ekspozycja, otwarte oczy, najlepsze ujęcie w serii. Po pierwszych kilkuset decyzjach zaczyna uczyć się Twojego stylu.','Not trained yet – for now it suggests using photographer rules: sharpness, exposure, open eyes, best shot in a series. After your first few hundred decisions it starts learning your style.');
+ const st=a.agree!=null?L(`Na tym weselu AI zgadza się z Twoimi decyzjami w ${a.agree}%`,`In this session the AI agrees with your decisions ${a.agree}% of the time`)+(a.recall!=null?L(`, a z Twoich wybranych zdjęć wskazało ${a.recall}%.`,`, and it found ${a.recall}% of your picks.`):'.')+L(' Liczone na zdjęciach, które już obejrzałaś, bez podglądania Twoich decyzji.',' Measured on photos you have already viewed, without peeking at your decisions.'):'';
+ return `<div style="margin-top:14px;border-top:1px solid var(--p2);padding-top:12px"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1"><b>${L('Podpowiedzi AI','AI suggestions')}</b></span><button id="aiOn" ${a.on?'class="pri"':''}>${L('Włączone','On')}</button><button id="aiOff" ${a.on?'':'class="pri"'}>${L('Wyłączone','Off')}</button></div>
+ <p style="font-size:12px;margin:8px 0 6px">${L('AI uczy się na Twoich wyborach. Wszystko zostaje na tym komputerze – zdjęcia nigdzie nie są wysyłane.','The AI learns from your picks. Everything stays on this computer – photos are never uploaded.')} ${learn}</p>${st?`<p style="font-size:12px;margin:0 0 6px">${st}</p>`:''}
+ ${a.n?`<button id="aiRst" style="font-size:12px;padding:5px 12px">${L('Zapomnij moje wybory','Forget my picks')}</button>`:''}</div>`;}
+function aiBind(){const set=async on=>{await api('/api/ai',{on});if(S&&S.ai)S.ai.on=on;if(!on)P.forEach(p=>p.ai='');aiVer=-1;closeM();keysDlg();poll();if(P.length)show();};
+ $('#aiOn').onclick=()=>set(true);$('#aiOff').onclick=()=>set(false);
+ const r=$('#aiRst');if(r)r.onclick=async()=>{if(!r.dataset.c){r.dataset.c=1;r.textContent=L('Na pewno? Kliknij jeszcze raz','Sure? Click again');return;}await api('/api/ai/reset',{});if(S&&S.ai){S.ai.n=0;S.ai.sessions=0;}aiVer=-1;closeM();toast(L('AI zapomniało Twoje wybory','The AI forgot your picks'));poll();};}
 function keysDlg(){const K=x=>`<span class="kb">${x}</span>`;const rows=[
 [K('←')+' '+K('→'),L('poprzednie / następne zdjęcie','previous / next photo')],
 [K('1'),L('biorę (zielone)','pick (green)')],[K('0'),L('zdejmij wybór','unpick')],
@@ -218,10 +249,11 @@ function keysDlg(){const K=x=>`<span class="kb">${x}</span>`;const rows=[
 [K('⌘Z'),L('cofnij','undo')],[K('Home')+' '+K('End'),L('pierwsze / ostatnie zdjęcie','first / last photo')],
 [L('kółko myszy','mouse wheel'),L('przewijanie paska miniatur','scroll the thumbnail strip')],[K('?'),L('ustawienia (to okienko)','settings (this window)')]];
  modal(`<h2>${L('Ustawienia','Settings')}</h2><div style="color:var(--mu);margin:12px 0 4px">${L('Skróty klawiszowe','Keyboard shortcuts')}</div><table>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
+${aiBox()}
 <div style="margin-top:14px;display:flex;align-items:center;gap:8px"><span style="color:var(--mu);flex:1">Język / Language</span><button id="lgPL" ${EN?'':'class="pri"'}>Polski</button><button id="lgEN" ${EN?'class="pri"':''}>English</button></div>
 ${LIC&&LIC.email?`<div style="margin-top:10px;display:flex;align-items:center;gap:8px"><span style="color:var(--mu);flex:1">${L('Konto','Account')}: ${LIC.email}${LIC.free?L(' (bezpłatne)',' (free)'):''}</span>${LIC.free?'':`<button id="acP">${L('Zarządzaj abonamentem','Manage subscription')}</button>`}<button id="acO">${L('Wyloguj','Sign out')}</button></div>`:''}
 <div class="btns"><button class="pri" data-close="1">OK</button></div>`);
- if($('#acP'))$('#acP').onclick=()=>api('/api/lic/portal',{});if($('#acO'))$('#acO').onclick=()=>{closeM();licLogout();};
+ aiBind();if($('#acP'))$('#acP').onclick=()=>api('/api/lic/portal',{});if($('#acO'))$('#acO').onclick=()=>{closeM();licLogout();};
  const setL=async l=>{await api('/api/lang',{lang:l});S.lang=l;applyLang();closeM();if(P.length)show();keysDlg();};$('#lgPL').onclick=()=>setL('pl');$('#lgEN').onclick=()=>setL('en');}
 $('#bKeys').onclick=keysDlg;
 // ---------- lupa 100% ----------
@@ -258,7 +290,7 @@ $('#bTime').onclick=()=>{const cams=Object.keys(S.cams);const p=P[cur];
  $('#tSave').onclick=async()=>{const o={};document.querySelectorAll('input[data-c]').forEach(i=>o[i.dataset.c]=+i.value||0);const name=P[cur].n;await api('/api/offsets',{offsets:o});closeM();S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));};};
 $('#bDone').onclick=()=>{const un=P.map((p,k)=>k).filter(k=>!P[k].seen);
  if(un.length){modal(`<h2>${L(`Zostało ${un.length.toLocaleString(LOC)} nieobejrzanych`,`${un.length.toLocaleString(LOC)} photos not viewed yet`)}</h2><p>${L('Nie wszystkie zdjęcia zostały obejrzane (na pasku pod zdjęciami mają pomarańczową kropkę). Możesz do nich wrócić albo wyeksportować wybór już teraz.','Not all photos have been viewed (they have an orange dot in the strip below). You can go back to them or export your picks now.')}</p><div class="btns"><button id="exAny">${L('Eksportuj mimo to','Export anyway')}</button><button class="pri" id="goU">${L('Przejdź do nieobejrzanych','Go to unviewed')}</button></div>`);
-  $('#goU').onclick=()=>{closeM();filt=false;cur=un[0];show();};$('#exAny').onclick=()=>{closeM();exportDlg();};return;}
+  $('#goU').onclick=()=>{closeM();filt='';cur=un[0];show();};$('#exAny').onclick=()=>{closeM();exportDlg();};return;}
  exportDlg();};
 async function exportDlg(){const n=P.filter(p=>p.pick).length;
  if(!n){toast(L('Nie wybrano żadnego zdjęcia','No photos picked'));return;}

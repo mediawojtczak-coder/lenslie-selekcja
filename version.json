@@ -1,9 +1,9 @@
 {
- "version": "0.24",
+ "version": "0.25",
  "files": {
-  "selekcja.py": "aeaee199942c39681a937af8d397cf6b53e0a4c33a678258fb1b839adfb37580",
-  "selekcja.html": "9ee83457c2fbe706f2f9e4505be7d57d9e8225e0fe680168473a26efc86114cb"
+  "selekcja.py": "c04aff6dc37d0f3d8bdaf075d590e1e011210df6ed796de661b5ef3aa3ff1bf5",
+  "selekcja.html": "7076df1d6b0e7145551764732f7630f0c515c3698de68ec5ea2096356a2456e4"
  },
- "notes": "Windows: ikona programu na pasku zadań, bez ukrytych folderów systemowych na liście. Na Macu bez zmian.",
- "notes_en": "Windows: program icon in the taskbar, no hidden system folders in the list. No changes on Mac."
+ "notes": "Nowość: podpowiedzi AI. Program ocenia każde zdjęcie (ostrość, ekspozycja, twarze, otwarte oczy, najlepsze ujęcie w serii) i pokazuje „Wybór AI” i „Odrzucone AI”. Uczy się na Twoich wyborach – wszystko zostaje na tym komputerze. Jednym kliknięciem możesz zaznaczyć wybór AI (cofasz ⌘Z / Ctrl+Z). Pierwsze uruchomienie po aktualizacji trwa chwilę dłużej (pobieranie modułu AI).",
+ "notes_en": "New: AI suggestions. The app rates every photo (sharpness, exposure, faces, open eyes, best shot in a series) and shows “AI picks” and “AI rejects”. It learns from your picks – everything stays on this computer. Pick all AI choices with one click (undo with ⌘Z / Ctrl+Z). The first start after the update takes a little longer (downloading the AI module)."
 }

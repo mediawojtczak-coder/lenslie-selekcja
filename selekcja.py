@@ -1,20 +1,20 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["pillow", "pywebview; sys_platform == 'darwin' or sys_platform == 'win32'"]
+# dependencies = ["pillow", "numpy", "opencv-python-headless>=4.8,<6", "pywebview; sys_platform == 'darwin' or sys_platform == 'win32'"]
 # ///
 """Lenslie Selekcja – szybki program do selekcji zdjęć ślubnych.
 
 Uruchom: uv run --script selekcja.py   (albo dwuklik na „Lenslie Selekcja.command”)
 Oryginalnych RAW-ów nigdy nie zmienia. Decyzje zapisuje od razu w plikach .xmp obok RAW-ów.
 """
-import io, os, re, sys, json, time, struct, hashlib, shutil, threading, subprocess, webbrowser
+import io, os, re, sys, json, math, time, struct, hashlib, shutil, threading, subprocess, webbrowser
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.24"
+VERSION = "0.25"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -386,6 +386,215 @@ def xmp_set_label(raw, label):
     atomic_write(p, s); XMPS[os.path.splitext(raw)[0]] = p
 
 # ---------- sesja (jedno wesele) ----------
+# ---------- AI: uczy się na wyborach fotografa (wszystko zostaje na tym komputerze) ----------
+# Ze zdjęć liczymy tylko liczby (ostrość, ekspozycja, twarze, oczy, miejsce w serii). Zdjęcia ani nazwy plików
+# nie trafiają do nauki ani nigdzie poza ten komputer. Model to regresja logistyczna uczona na decyzjach z selekcji.
+AI_DIR = os.path.join(SUPPORT, "ai")
+AI_MODEL = os.path.join(AI_DIR, "model.json")
+AI_FV = 1                                   # wersja cech – zmiana = nowe liczenie
+YUNET_SHA = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+AI_NAMES = ["z_shmax", "z_sh", "z_shp75", "lum_dev", "hi", "lo", "con", "sat", "face", "nf", "farea", "z_fsh",
+            "eyes", "eyes_min", "eyec", "front", "g_rank", "g_rel", "g_best", "g_size", "dup", "iso", "exp", "fnum", "fl"]
+# start bez danych: proste reguły fotografa (ostre, dobrze naświetlone, otwarte oczy, najlepsze w serii)
+AI_PRIOR = {"z_shmax": 0.9, "z_sh": 0.4, "z_fsh": 0.7, "eyes": 0.9, "eyes_min": 0.5, "front": 0.3, "g_rank": 1.2, "g_best": 0.8,
+            "g_rel": 0.6, "hi": -6.0, "lo": -4.0, "lum_dev": -3.0, "dup": -0.3, "face": 0.4}
+AI_LOCK = threading.Lock()
+_TL = threading.local()
+
+def ai_on(): return settings().get("ai", True) is not False
+
+def ai_libs():
+    if "ok" not in _TL.__dict__:
+        try:
+            import numpy, cv2
+            cv2.setNumThreads(1); _TL.np, _TL.cv2, _TL.ok = numpy, cv2, True
+        except Exception as e:
+            _TL.ok = False; log("AI: brak bibliotek", repr(e))
+    return (_TL.np, _TL.cv2) if _TL.ok else (None, None)
+
+def yunet_path():
+    """Wykrywacz twarzy YuNet (OpenCV Zoo, licencja MIT). Plik w programie albo pobierany raz z repozytorium programu."""
+    for p in (os.path.join(HERE, "yunet.onnx"), os.path.join(AI_DIR, "yunet.onnx")):
+        if os.path.exists(p): return p
+    if AI_STATE.get("ytried"): return None
+    AI_STATE["ytried"] = True
+    try:
+        import urllib.request
+        b = urllib.request.urlopen(urllib.request.Request(REPO_RAW + "yunet.onnx", headers={"User-Agent": "LenslieSelekcja"}), timeout=20).read()
+        if hashlib.sha256(b).hexdigest() != YUNET_SHA: raise ValueError("zła suma pliku")
+        os.makedirs(AI_DIR, exist_ok=True); p = os.path.join(AI_DIR, "yunet.onnx"); atomic_write(p, b); return p
+    except Exception as e:
+        log("AI: yunet niedostępny", repr(e)); return None
+
+def _detectors():
+    np, cv2 = ai_libs()
+    if "yn" not in _TL.__dict__:
+        yp = yunet_path(); _TL.yn = None
+        if yp:
+            try: _TL.yn = cv2.FaceDetectorYN.create(yp, "", (320, 320), 0.7, 0.3, 50)
+            except Exception as e: log("AI: yunet błąd", repr(e))
+    return _TL
+
+def eye_open(g, ex, ey, ed):
+    """Otwartość oka 0–1: otwarte ma wysoką, ciemną tęczówkę; zamknięte – tylko cienką linię rzęs."""
+    np, cv2 = ai_libs()
+    rw, rh = max(4, int(ed * 0.32)), max(3, int(ed * 0.22))
+    p = g[max(0, int(ey) - rh):int(ey) + rh, max(0, int(ex) - rw):int(ex) + rw]
+    if p.shape[0] < 5 or p.shape[1] < 7: return None, 0.0
+    p = cv2.resize(p, (32, 22), interpolation=cv2.INTER_AREA).astype(np.float32)
+    lo, md = float(np.percentile(p, 3)), float(np.median(p)); con = (md - lo) / 255
+    if md - lo < 8: return 0.0, con
+    dark = p < lo + 0.45 * (md - lo)
+    rows = dark.sum(1); cols = dark.sum(0)
+    h = float((rows >= 2).sum()) / p.shape[0]; wdt = float((cols >= 1).sum()) / p.shape[1]
+    return max(0.0, min(1.0, (h / max(wdt, 0.2) - 0.25) / 0.6)), con
+
+def ai_features(path):
+    """Cechy jednego zdjęcia z podglądu JPEG. Zwraca słownik liczb albo None."""
+    np, cv2 = ai_libs()
+    if np is None: return None
+    flag = cv2.IMREAD_REDUCED_COLOR_2 if os.path.getsize(path) > 1_500_000 else cv2.IMREAD_COLOR
+    im = cv2.imread(path, flag)
+    if im is None: return None
+    h, w = im.shape[:2]; s = 1280 / max(h, w)
+    if s < 1: im = cv2.resize(im, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY); H, W = g.shape
+    lap = cv2.Laplacian(g, cv2.CV_32F)
+    tiles = sorted(float(lap[y * H // 4:(y + 1) * H // 4, x * W // 4:(x + 1) * W // 4].var()) for y in range(4) for x in range(4))
+    f = {"sh": math.log1p(float(lap.var())), "shmax": math.log1p(tiles[-1]), "shp75": math.log1p(tiles[11]),
+         "lum": float(g.mean()) / 255, "hi": float((g >= 250).mean()), "lo": float((g <= 6).mean()), "con": float(g.std()) / 255,
+         "sat": float(cv2.cvtColor(im, cv2.COLOR_BGR2HSV)[..., 1].mean()) / 255}
+    sm = cv2.resize(g, (9, 8), interpolation=cv2.INTER_AREA)
+    f["dh"] = "%016x" % int("".join("1" if b else "0" for b in (sm[:, 1:] > sm[:, :-1]).flatten()), 2)
+    # twarze
+    d = _detectors(); faces = []
+    sc = min(1.0, 960 / max(H, W)); im2 = cv2.resize(im, (round(W * sc), round(H * sc))) if sc < 1 else im
+    if d.yn is not None:
+        d.yn.setInputSize((im2.shape[1], im2.shape[0]))
+        _, out = d.yn.detect(im2)
+        for r in (out if out is not None else []):
+            x, y, fw, fh = (float(v) / sc for v in r[:4]); lm = [(float(r[4 + 2 * k]) / sc, float(r[5 + 2 * k]) / sc) for k in range(5)]
+            faces.append((x, y, fw, fh, lm))
+    faces = [q for q in faces if q[2] * q[3] >= 0.0015 * H * W]
+    faces.sort(key=lambda q: -q[2] * q[3])
+    info = []
+    for (x, y, fw, fh, lm) in faces[:6]:
+        x0, y0 = max(0, int(x)), max(0, int(y)); x1, y1 = min(W, int(x + fw)), min(H, int(y + fh))
+        if x1 - x0 < 12 or y1 - y0 < 12: continue
+        crop = cv2.resize(g[y0:y1, x0:x1], (128, 128), interpolation=cv2.INTER_AREA)
+        fsh = math.log1p(float(cv2.Laplacian(crop, cv2.CV_32F).var()))
+        ed = math.hypot(lm[0][0] - lm[1][0], lm[0][1] - lm[1][1]) or 1.0
+        mid = ((lm[0][0] + lm[1][0]) / 2, (lm[0][1] + lm[1][1]) / 2)
+        front = max(0.0, 1 - 2 * abs(lm[2][0] - mid[0]) / ed)
+        eo = [eye_open(g, ex, ey, ed) for ex, ey in lm[:2]]
+        ops = [o for o, _ in eo if o is not None]
+        info.append({"a": fw * fh / (H * W), "fsh": fsh, "eyes": min(ops) if ops else 0.5, "eyec": sum(c for _, c in eo) / 2, "front": front})
+    f["nf"] = len(info)
+    if info:
+        m = info[0]; big = [q for q in info if q["a"] >= 0.25 * m["a"]]
+        f.update(farea=m["a"], fsh=m["fsh"], eyes=m["eyes"], eyes_min=min(q["eyes"] for q in big), eyec=m["eyec"], front=m["front"])
+    return f
+
+def ai_rows(sess, F):
+    """Wiersze cech z kontekstem sesji: porównanie z innymi zdjęciami z tego aparatu i z tej samej serii."""
+    np, _ = ai_libs()
+    order = [i for i in sess.order if sess.names[i] in F]
+    if not order: return [], []
+    cam = {}
+    for i in order: cam.setdefault((sess.meta[i] or {}).get("cam", ""), []).append(i)
+    z = {}
+    for c, ids in cam.items():
+        for k in ("sh", "shmax", "shp75", "fsh"):
+            v = [F[sess.names[i]].get(k) for i in ids if F[sess.names[i]].get(k) is not None]
+            if not v: continue
+            med = float(np.median(v)); mad = float(np.median(np.abs(np.array(v) - med))) * 1.4826 or 1.0
+            for i in ids:
+                x = F[sess.names[i]].get(k)
+                if x is not None: z[(i, k)] = max(-5.0, min(5.0, (x - med) / mad))
+    def ham(a, b):
+        try: return bin(int(a, 16) ^ int(b, 16)).count("1")
+        except Exception: return 64
+    # grupy: seria (≤ 2 s) albo prawie to samo ujęcie (podobny obraz, ≤ 20 s)
+    groups, cur = [], []
+    for i in order:
+        if cur:
+            p = cur[-1]; dt = sess.times.get(i, 0) - sess.times.get(p, 0)
+            if dt <= SERIES_GAP or (dt <= 20 and ham(F[sess.names[i]]["dh"], F[sess.names[p]]["dh"]) <= 10): cur.append(i); continue
+            groups.append(cur)
+        cur = [i]
+    if cur: groups.append(cur)
+    def pre(i):
+        f = F[sess.names[i]]; q = z.get((i, "shmax"), 0) + 0.4 * z.get((i, "sh"), 0) - 6 * f["hi"] - 4 * f["lo"]
+        if f.get("nf"): q += 0.8 * z.get((i, "fsh"), 0) + 1.2 * f.get("eyes", 0) + 0.5 * f.get("eyes_min", 0)
+        return q
+    gi = {}
+    for gr in groups:
+        qs = {i: pre(i) for i in gr}; best = max(qs.values()); srt = sorted(gr, key=lambda i: -qs[i]); n = len(gr)
+        for r, i in enumerate(srt): gi[i] = (1.0 if n == 1 else 1 - r / (n - 1), qs[i] - best, 1.0 if r == 0 else 0.0, math.log(n))
+    pos = {i: k for k, i in enumerate(order)}
+    rows, idx = [], []
+    for i in order:
+        f = F[sess.names[i]]; m = sess.meta[i] or {}; k = pos[i]
+        nb = [order[j] for j in (k - 1, k + 1) if 0 <= j < len(order)]
+        dup = max([1 - ham(f["dh"], F[sess.names[j]]["dh"]) / 32 for j in nb] + [0.0])
+        face = 1.0 if f.get("nf") else 0.0
+        r = {"z_shmax": z.get((i, "shmax"), 0), "z_sh": z.get((i, "sh"), 0), "z_shp75": z.get((i, "shp75"), 0),
+             "lum_dev": abs(f["lum"] - 0.45), "hi": f["hi"], "lo": f["lo"], "con": f["con"], "sat": f["sat"],
+             "face": face, "nf": math.log1p(f.get("nf", 0)), "farea": math.sqrt(f.get("farea", 0)), "z_fsh": z.get((i, "fsh"), 0) * face,
+             "eyes": f.get("eyes", 0) * face, "eyes_min": f.get("eyes_min", 0) * face, "eyec": f.get("eyec", 0) * face, "front": f.get("front", 0) * face,
+             "g_rank": gi[i][0], "g_rel": max(-6.0, gi[i][1]), "g_best": gi[i][2], "g_size": gi[i][3], "dup": max(0.0, dup),
+             "iso": math.log2(max(50, m.get("iso") or 100) / 100), "exp": math.log2(max(1e-4, m.get("exp") or 0.004) * 1000),
+             "fnum": math.log2(max(1.0, m.get("f") or 2.8)), "fl": math.log2(max(8.0, m.get("fl") or 35) / 35)}
+        rows.append([float(r[n]) for n in AI_NAMES]); idx.append(i)
+    return rows, idx
+
+def ai_train(files, out=None):
+    """Regresja logistyczna (metoda Newtona z regularyzacją) na decyzjach z wielu sesji."""
+    np, _ = ai_libs()
+    X, y = [], []
+    for p in files:
+        try: d = json.load(open(p, encoding="utf-8"))
+        except Exception: continue
+        if d.get("fv") != AI_FV or d.get("names") != AI_NAMES: continue
+        X += d["X"]; y += d["y"]
+    n, pos = len(y), int(sum(y))
+    if n < 300 or pos < 30 or n - pos < 30: return None
+    X = np.array(X, dtype=np.float64); y = np.array(y, dtype=np.float64)
+    mu = X.mean(0); sd = X.std(0); sd[sd < 1e-6] = 1.0
+    Z = np.hstack([(X - mu) / sd, np.ones((n, 1))]); w = np.zeros(Z.shape[1]); lam = 1.0 + n * 1e-4
+    R = lam * np.eye(Z.shape[1]); R[-1, -1] = 0
+    for _ in range(30):
+        p = 1 / (1 + np.exp(-np.clip(Z @ w, -30, 30))); Wd = p * (1 - p) + 1e-9
+        step = np.linalg.solve((Z * Wd[:, None]).T @ Z + R, Z.T @ (y - p) - R @ w)
+        w += step
+        if np.abs(step).max() < 1e-6: break
+    m = {"fv": AI_FV, "names": AI_NAMES, "mu": mu.tolist(), "sd": sd.tolist(), "w": w[:-1].tolist(), "b": float(w[-1]),
+         "n": n, "pos": pos, "ratio": pos / n, "sessions": len(files), "t": time.time()}
+    if out: os.makedirs(AI_DIR, exist_ok=True); atomic_write(out, json.dumps(m))
+    return m
+
+def ai_load_model():
+    try:
+        m = json.load(open(AI_MODEL, encoding="utf-8"))
+        if m.get("fv") == AI_FV and m.get("names") == AI_NAMES: return m
+    except Exception: pass
+    return None
+
+def ai_score(m, rows):
+    np, _ = ai_libs()
+    X = np.array(rows, dtype=np.float64)
+    if m:
+        lo = (X - np.array(m["mu"])) / np.array(m["sd"]) @ np.array(m["w"]) + m["b"]
+    else:
+        wv = np.array([AI_PRIOR.get(n, 0.0) for n in AI_NAMES]); lo = X @ wv - 1.0
+    return 1 / (1 + np.exp(-np.clip(lo, -30, 30)))
+
+def ai_sample_files(exclude=None):
+    if not os.path.isdir(AI_DIR): return []
+    return [os.path.join(AI_DIR, f) for f in os.listdir(AI_DIR) if f.startswith("dane-") and f.endswith(".json") and f != exclude]
+
+AI_STATE = {}
+
 class Session:
     def __init__(self, folder):
         # jeden folder albo kilka (zaznaczonych Cmd/Ctrl+klik) – wszystkie zdjęcia na jednej linii czasu
@@ -425,12 +634,22 @@ class Session:
         self.times = {i: 0 for i in range(len(files))}
         for i, f in enumerate(files): self.label[i] = xmp_label(f)
         self.want = []
+        # AI: cechy zdjęć z pamięci podręcznej, propozycje, statystyki
+        self.ai_cache = os.path.join(self.cache, f"ai-v{AI_FV}.json")
+        try: self.ai_feat = json.load(open(self.ai_cache, encoding="utf-8"))
+        except Exception: self.ai_feat = {}
+        self.ai_pred = {}; self.ai_ver = 0; self.ai_dirty = 0; self.ai_stats = {}; self.ai_model = None; self.ai_busy = False
+        self.ai_file = os.path.join(AI_DIR, f"dane-{self.key}.json"); self.aipool = ThreadPoolExecutor(2)
         threading.Thread(target=self._scan, daemon=True).start()
+        if ai_on(): threading.Thread(target=self._ai_loop, daemon=True).start()
 
     def stop(self):
         """Inne wesele otwarte w trakcie wczytywania – przerywa pracę w tle, żeby nie blokowała dysku."""
         self.stopped = True
-        for p in (self.io, self.pool):
+        try:
+            if self.ai_dirty and len(self.ai_feat) == len(self.files): self.ai_save_samples()
+        except Exception as e: log("AI zapis", repr(e))
+        for p in (self.io, self.pool, self.aipool):
             try: p.shutdown(wait=False, cancel_futures=True)
             except Exception: pass
         try: atomic_write(os.path.join(self.cache, "meta.json"), json.dumps(self.mcache))
@@ -524,6 +743,109 @@ class Session:
             self.prev_done = len(done)
         log("podglądy gotowe", len(done))
 
+    # ---------- AI ----------
+    def _ai_loop(self):
+        if getattr(self, "ai_running", False): return
+        self.ai_running = True
+        np, cv2 = ai_libs()
+        if np is None: return
+        self.ai_model = ai_load_model()
+        while not self.stopped and self.meta_done < len(self.files): time.sleep(0.5)
+        if self.stopped: return
+        if self.ai_feat: self.ai_predict()
+        last_save = len(self.ai_feat)
+        while not self.stopped and len(self.ai_feat) < len(self.files):
+            with self.lock:
+                order = list(self.order); start = order.index(self.pos_index()) if self.pos_name in self.names else 0
+            todo = [i for i in order[start:] + order[:start] if self.names[i] not in self.ai_feat and os.path.exists(self.cached(i, "big"))][:32]
+            if not todo:
+                if self.prev_done >= len(self.files):   # podglądów nie da się zrobić – pomiń te zdjęcia
+                    for i in range(len(self.files)):
+                        if self.names[i] not in self.ai_feat and not os.path.exists(self.cached(i, "big")): self.ai_feat[self.names[i]] = None
+                    if len(self.ai_feat) >= len(self.files): break
+                time.sleep(1); continue
+            def one(i):
+                if self.stopped: return
+                try: self.ai_feat[self.names[i]] = ai_features(self.cached(i, "big"))
+                except Exception as e: log("AI cechy", self.names[i], repr(e)); self.ai_feat[self.names[i]] = None
+            try: list(self.aipool.map(one, todo))
+            except Exception:
+                if self.stopped: return
+            if len(self.ai_feat) - last_save >= 250:
+                last_save = len(self.ai_feat)
+                try: atomic_write(self.ai_cache, json.dumps(self.ai_feat))
+                except Exception: pass
+                self.ai_predict()
+        if self.stopped: return
+        try: atomic_write(self.ai_cache, json.dumps(self.ai_feat))
+        except Exception: pass
+        log("AI cechy gotowe", len(self.ai_feat))
+        self.ai_learn()
+        while not self.stopped:   # uczy się w trakcie selekcji
+            time.sleep(15)
+            if self.ai_dirty >= 250 and ai_on(): self.ai_learn()
+
+    def ai_classes(self, p, idx):
+        """Najlepsze zdjęcia (tyle, ile zwykle wybiera fotograf) = wybór AI, potem pas „do sprawdzenia”, reszta = odrzut AI."""
+        r = min(0.6, max(0.05, (self.ai_model or {}).get("ratio") or 0.3))
+        rank = sorted(range(len(idx)), key=lambda k: -p[k]); n = len(idx); ny = round(r * n); nq = round(0.6 * r * n); out = {}
+        for pos, k in enumerate(rank): out[idx[k]] = "y" if pos < ny else "?" if pos < ny + nq else "n"
+        return out
+
+    def ai_predict(self):
+        with AI_LOCK:
+            rows, idx = ai_rows(self, {n: f for n, f in list(self.ai_feat.items()) if f})
+            if not rows: return
+            p = ai_score(self.ai_model, rows); cls = self.ai_classes(p, idx)
+            zi = AI_NAMES.index("z_shmax"); fi = AI_NAMES.index("face"); zf = AI_NAMES.index("z_fsh"); hi = AI_NAMES.index("hi")
+            for k, i in enumerate(idx):   # wyraźnie nieostre albo prześwietlone – zawsze odrzut
+                r_ = rows[k]
+                if (r_[zi] < -2.8 and (not r_[fi] or r_[zf] < -2.5)) or r_[hi] > 0.35: cls[i] = "n"
+            self.ai_pred = {i: (int(round(float(p[k]) * 100)), cls[i]) for k, i in enumerate(idx)}
+            # uczciwa zgodność: model nauczony BEZ tego wesela, sprawdzony na tym, co już obejrzane
+            prev = getattr(self, "ai_prev", None)
+            c2 = self.ai_classes(ai_score(prev, rows), idx)   # bez modelu z innych wesel: proste reguły
+            ok = tot = picks = hit = 0
+            for i in idx:
+                if self.names[i] not in self.seen: continue
+                pk = self.label[i] in PICK_LABELS; c = c2[i]
+                if pk: picks += 1; hit += c == "y"
+                if c == "?": continue
+                tot += 1; ok += (c == "y") == pk
+            self.ai_stats = {"agree": round(100 * ok / tot) if tot >= 100 else None, "recall": round(100 * hit / picks) if picks >= 30 else None, "seen": tot}
+            self.ai_ver += 1
+
+    def ai_save_samples(self):
+        with AI_LOCK:
+            rows, idx = ai_rows(self, {n: f for n, f in list(self.ai_feat.items()) if f})
+            X, y = [], []
+            for r_, i in zip(rows, idx):
+                if self.names[i] in self.seen: X.append([round(v, 4) for v in r_]); y.append(1 if self.label[i] in PICK_LABELS else 0)
+            self.ai_dirty = 0
+            if len(y) < 100 or sum(y) < 5: return False
+            os.makedirs(AI_DIR, exist_ok=True)
+            atomic_write(self.ai_file, json.dumps({"fv": AI_FV, "names": AI_NAMES, "t": time.time(), "X": X, "y": y}))
+            return True
+
+    def ai_learn(self):
+        if self.ai_busy: return
+        self.ai_busy = True
+        try:
+            self.ai_save_samples()
+            files = ai_sample_files()
+            self.ai_model = ai_train(files, AI_MODEL) or ai_load_model()
+            others = [f for f in files if os.path.basename(f) != os.path.basename(self.ai_file)]
+            self.ai_prev = ai_train(others) if others else None
+            self.ai_predict()
+            log("AI nauka", (self.ai_model or {}).get("n", 0), "decyzji,", len(files), "sesji,", self.ai_stats)
+        except Exception as e: log("AI nauka błąd", repr(e))
+        finally: self.ai_busy = False
+
+    def ai_info(self):
+        m = self.ai_model or {}
+        return {"on": ai_on(), "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0),
+                "sessions": m.get("sessions", 0), "ratio": round(100 * m["ratio"]) if m.get("ratio") else None, **self.ai_stats}
+
     def pos_index(self):
         if self.pos_name in self.names: return self.names.index(self.pos_name)
         return self.order[0] if self.order else 0
@@ -562,7 +884,8 @@ class Session:
                 return " · ".join(out)
             photos = [{"i": i, "n": os.path.basename(self.names[i]), "cam": (self.meta[i] or {}).get("cam", ""), "ex": ex(self.meta[i]),
                        "t": round(self.times.get(i, 0), 2) if self.meta_done == len(self.files) else 0,
-                       "pick": self.label[i] in PICK_LABELS, "seen": self.names[i] in self.seen, "s": sid.get(i, -1)}
+                       "pick": self.label[i] in PICK_LABELS, "seen": self.names[i] in self.seen, "s": sid.get(i, -1),
+                       "ai": self.ai_pred.get(i, (0, ""))[1] if ai_on() else "", "ap": self.ai_pred.get(i, (0, ""))[0]}
                       for i in self.order]
             cams = {}
             for m in self.meta:
@@ -570,7 +893,7 @@ class Session:
             return {"folder": fs(self.folder), "folders": [fs(f) for f in self.folders], "name": self.name, "src_disk": disk_of(self.folder), "src_root": root_of(self.folder), "photos": photos,
                     "ready": self.meta_done == len(self.files), "meta": getattr(self, "meta_count", 0), "previews": self.prev_done, "total": len(self.files),
                     "pos": self.pos_name, "cams": cams, "offsets": self.offsets, "work": round(self.work),
-                    "series": len(ser)}
+                    "series": len(ser), "ai": self.ai_info()}
 
     def mark(self, i, pick):
         with self.lock:
@@ -578,19 +901,38 @@ class Session:
             new = "Green" if pick else ""
             if (old in PICK_LABELS) == pick: return
             xmp_set_label(self.files[i], new)
-            self.label[i] = new; self.undo.append([self.names[i], old]); self.activity()
+            self.label[i] = new; self.undo.append([self.names[i], old]); self.activity(); self.ai_dirty += 3
         self.save_state()
+
+    def mark_many(self, idx, pick):
+        """Wiele naraz (np. „Przyjmij wybór AI”) – jedno cofnięcie przywraca wszystkie."""
+        with self.lock:
+            batch = []
+            for i in idx:
+                old = self.label[i] or ""
+                if (old in PICK_LABELS) == pick: continue
+                xmp_set_label(self.files[i], "Green" if pick else ""); self.label[i] = "Green" if pick else ""
+                batch.append([self.names[i], old])
+            if batch: self.undo.append(["*", batch]); self.activity()
+        self.save_state(); return len(batch)
 
     def do_undo(self):
         with self.lock:
             if not self.undo: return None
-            name, old = self.undo.pop(); i = self.names.index(name)
+            name, old = self.undo.pop()
+            if name == "*":
+                out = []
+                for nm, o in old:
+                    j = self.names.index(nm); xmp_set_label(self.files[j], o); self.label[j] = o; out.append(j)
+                self.save_state(); return out
+            i = self.names.index(name)
             xmp_set_label(self.files[i], old); self.label[i] = old
         self.save_state(); return i
 
     def set_seen(self, idx, pos=None):
         with self.lock:
-            for i in idx: self.seen.add(self.names[i])
+            for i in idx:
+                if self.names[i] not in self.seen: self.seen.add(self.names[i]); self.ai_dirty += 1
             if pos is not None: self.pos_name = self.names[pos]
             self.activity()
         self.save_state()
@@ -640,6 +982,7 @@ def export(sess, dest, who, src_disk=""):
                      "zrodlo": fs(sess.folder), "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
         atomic_write(HISTORY, json.dumps(h, ensure_ascii=False, indent=1))
         log("eksport", dest, len(idx), "zdjęć, błędów", len(bad))
+        if ai_on() and len(sess.ai_feat) >= len(sess.files): threading.Thread(target=sess.ai_learn, daemon=True).start()
     except Exception as e:
         EXPORT["error"] = str(e); log("eksport BŁĄD", repr(e))
     EXPORT["running"] = False
@@ -670,7 +1013,8 @@ class H(BaseHTTPRequestHandler):
             if UPD["upd"] and not UPD.get("shown"): d["updated"] = UPD["upd"]; UPD["shown"] = True
             return self.send(200, d)
         if u.path == "/api/progress":
-            return self.send(200, {"previews": s.prev_done if s else 0, "total": len(s.files) if s else 0, "ready": bool(s and s.meta_done == len(s.files)), "meta": getattr(s, "meta_count", 0) if s else 0})
+            return self.send(200, {"previews": s.prev_done if s else 0, "total": len(s.files) if s else 0, "ready": bool(s and s.meta_done == len(s.files)), "meta": getattr(s, "meta_count", 0) if s else 0,
+                                   "ai": s.ai_info() if s else None})
         if u.path.startswith("/img/"):
             kind, i = u.path.split("/")[2], int(u.path.split("/")[3])
             if not s or i >= len(s.files): return self.send(404, "")
@@ -715,7 +1059,7 @@ class H(BaseHTTPRequestHandler):
         return self.send(404, "")
     def do_POST(self):
         u = urlparse(self.path); b = self.body(); s = SESS["s"]
-        if u.path in ("/api/open", "/api/mark", "/api/export", "/api/undo") and not lic_ok():
+        if u.path in ("/api/open", "/api/mark", "/api/mark_many", "/api/export", "/api/undo") and not lic_ok():
             return self.send(403, {"error": T("Abonament nieaktywny.", "Subscription inactive."), "license": True})
         if u.path == "/api/open":
             f = b.get("folders") or b.get("folder", "")
@@ -754,6 +1098,18 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/lang":
             st = settings(); st["lang"] = b.get("lang") if b.get("lang") in ("pl", "en") else None
             atomic_write(SETTINGS, json.dumps(st)); return self.send(200, {"ok": True, "lang": lang()})
+        if u.path == "/api/ai":
+            st = settings(); st["ai"] = bool(b.get("on")); atomic_write(SETTINGS, json.dumps(st))
+            if st["ai"] and s and not s.stopped: threading.Thread(target=s._ai_loop, daemon=True).start()
+            return self.send(200, {"ok": True, "on": st["ai"]})
+        if u.path == "/api/ai/reset":
+            for f in ai_sample_files() + [AI_MODEL]:
+                try: os.remove(f)
+                except Exception: pass
+            if s:
+                s.ai_model = None; s.ai_prev = None; s.ai_dirty = 0
+                threading.Thread(target=s.ai_predict, daemon=True).start()
+            return self.send(200, {"ok": True})
         if u.path == "/api/pick_folder":
             w = WIN.get("w")
             if w:
@@ -764,8 +1120,12 @@ class H(BaseHTTPRequestHandler):
         if not s: return self.send(400, {"error": T("Najpierw otwórz folder.", "Open a folder first.")})
         if u.path == "/api/mark":
             s.mark(int(b["i"]), bool(b["pick"])); return self.send(200, {"ok": True})
+        if u.path == "/api/mark_many":
+            n = s.mark_many([int(x) for x in b.get("idx", [])], bool(b.get("pick"))); return self.send(200, {"ok": True, "n": n})
         if u.path == "/api/undo":
-            i = s.do_undo(); return self.send(200, {"i": i, "pick": (s.label[i] in PICK_LABELS) if i is not None else None})
+            i = s.do_undo()
+            if isinstance(i, list): return self.send(200, {"i": i[0] if i else None, "many": [[j, s.label[j] in PICK_LABELS] for j in i]})
+            return self.send(200, {"i": i, "pick": (s.label[i] in PICK_LABELS) if i is not None else None})
         if u.path == "/api/seen":
             s.set_seen([int(x) for x in b.get("idx", [])], b.get("pos")); return self.send(200, {"ok": True})
         if u.path == "/api/offsets":
