@@ -1,0 +1,10 @@
+Lenslie Select - Windows
+
+1. Rozpakuj ten folder w dowolnym miejscu (np. w Dokumentach).
+2. Kliknij dwa razy "Lenslie Select.cmd".
+   Pierwsze uruchomienie trwa okolo minuty. Na Pulpicie pojawi sie skrot "Lenslie Select".
+3. Zaloguj sie adresem e-mail, ktorym oplacasz abonament.
+
+Jesli Windows pokaze "System Windows ochronil ten komputer", kliknij "Wiecej informacji" i "Uruchom mimo to".
+
+Unzip this folder anywhere, double-click "Lenslie Select.cmd" and sign in with your subscription email.

@@ -34,6 +34,20 @@ jobs:
           $env:OUT = "$env:RUNNER_TEMP\wynik"
           $env:PYTHONIOENCODING = "utf-8"
           & $env:UV run --with pillow python test/win_test.py
+      - name: Test uruchamiania przez „Lenslie Select.cmd” (skrót na Pulpicie)
+        if: always()
+        shell: pwsh
+        run: |
+          $pkg = "$env:RUNNER_TEMP\pkg\Lenslie Select"; New-Item -ItemType Directory -Force -Path "$pkg\app" | Out-Null
+          Copy-Item "windows\Lenslie Select.cmd","windows\CZYTAJ MNIE.txt" $pkg
+          Copy-Item "windows\skrot.ps1","windows\AppIcon.ico","selekcja.py","selekcja.html" "$pkg\app"
+          $env:LS_NO_UPDATE = "1"; $env:LS_NO_LICENSE = "1"
+          Start-Process -FilePath "$pkg\Lenslie Select.cmd"
+          Start-Sleep -Seconds 60
+          $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Lenslie Select.lnk"
+          "skrot istnieje: $(Test-Path $lnk)" | Tee-Object -FilePath "$env:RUNNER_TEMP\wynik\launcher.txt"
+          Get-Process | Where-Object { $_.ProcessName -match "python|uv" } | Select-Object ProcessName,Id | Out-String | Tee-Object -FilePath "$env:RUNNER_TEMP\wynik\launcher.txt" -Append
+          & "$env:USERPROFILE\.local\bin\uv.exe" run --with pillow python -c "from PIL import ImageGrab; ImageGrab.grab().save(r'$env:RUNNER_TEMP\wynik\launcher.png')"
       - name: Wyniki
         if: always()
         uses: actions/upload-artifact@v4
