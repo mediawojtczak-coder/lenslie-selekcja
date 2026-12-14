@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["pillow", "pywebview; sys_platform == 'darwin'"]
+# dependencies = ["pillow", "pywebview; sys_platform == 'darwin' or sys_platform == 'win32'"]
 # ///
 """Lenslie Selekcja – szybki program do selekcji zdjęć ślubnych.
 
@@ -14,15 +14,36 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.21"
+VERSION = "0.22"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
 if sys.platform == "darwin":
     SUPPORT = os.path.expanduser("~/Library/Application Support/Lenslie Selekcja")
     CACHE = os.path.expanduser("~/Library/Caches/Lenslie Selekcja")
+elif sys.platform == "win32":
+    SUPPORT = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Lenslie Selekcja")
+    CACHE = os.path.join(os.environ.get("LOCALAPPDATA") or SUPPORT, "Lenslie Selekcja", "cache")
 else:
     SUPPORT = os.path.expanduser("~/.lenslie-selekcja"); CACHE = os.path.join(SUPPORT, "cache")
+WIN32 = sys.platform == "win32"
+
+def fs(p):
+    """Ścieżka dla okna programu: zawsze z „/” (Windows też je rozumie)."""
+    return str(p).replace("\\", "/") if p else p
+
+def disk_of(p):
+    """Nazwa dysku, na którym leży ścieżka (do historii i okna eksportu)."""
+    p = fs(os.path.abspath(p))
+    if WIN32: return p[:2].upper()
+    if p.startswith("/Volumes/"): return p.split("/")[2]
+    return T("Ten Mac", "This Mac") if sys.platform == "darwin" else T("Ten komputer", "This computer")
+
+def root_of(p):
+    p = fs(os.path.abspath(p))
+    if WIN32: return p[:2].upper() + "/"
+    if p.startswith("/Volumes/"): return "/Volumes/" + p.split("/")[2]
+    return fs(os.path.expanduser("~/Desktop"))
 os.makedirs(SUPPORT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
 HISTORY = os.path.join(SUPPORT, "historia.json")
 CODE = os.path.join(SUPPORT, "kod")   # tu trafiają pobrane nowe wersje, gdy folderu programu nie da się zapisać
@@ -42,7 +63,12 @@ def lang():
     if st in ("pl", "en"): return st
     if "sys" not in LANG:
         LANG["sys"] = "pl"
-        if sys.platform == "darwin":
+        if WIN32:
+            try:
+                import ctypes
+                LANG["sys"] = "pl" if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x15 else "en"
+            except Exception: pass
+        elif sys.platform == "darwin":
             try:
                 out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=3).stdout
                 m = re.search(r'([a-zA-Z]{2})[-_"\s,]', out)
@@ -533,7 +559,7 @@ class Session:
             cams = {}
             for m in self.meta:
                 if m: cams[m["cam"]] = cams.get(m["cam"], 0) + 1
-            return {"folder": self.folder, "folders": self.folders, "name": self.name, "photos": photos,
+            return {"folder": fs(self.folder), "folders": [fs(f) for f in self.folders], "name": self.name, "src_disk": disk_of(self.folder), "src_root": root_of(self.folder), "photos": photos,
                     "ready": self.meta_done == len(self.files), "meta": getattr(self, "meta_count", 0), "previews": self.prev_done, "total": len(self.files),
                     "pos": self.pos_name, "cams": cams, "offsets": self.offsets, "work": round(self.work),
                     "series": len(ser)}
@@ -566,21 +592,28 @@ EXPORT = {"running": False}
 
 def disks():
     out = []
-    roots = ["/Volumes/" + d for d in sorted(os.listdir("/Volumes"))] if os.path.isdir("/Volumes") else []
     desk = os.path.expanduser("~/Desktop")
-    if os.path.isdir(desk):   # dysk tego Maca (folder na Biurku)
-        try: u = shutil.disk_usage(desk); out.append({"path": desk, "name": T("Biurko (ten Mac)", "Desktop (this Mac)"), "desk": True, "free": u.free, "total": u.total})
+    if WIN32:
+        import string
+        roots = [f"{d}:/" for d in string.ascii_uppercase if os.path.exists(f"{d}:/")]
+    else:
+        roots = ["/Volumes/" + d for d in sorted(os.listdir("/Volumes"))] if os.path.isdir("/Volumes") else []
+    if os.path.isdir(desk):   # dysk tego komputera (folder na Biurku / Pulpicie)
+        name = T("Pulpit (ten komputer)", "Desktop (this computer)") if WIN32 else T("Biurko (ten Mac)", "Desktop (this Mac)")
+        try: u = shutil.disk_usage(desk); out.append({"path": fs(desk), "name": name, "desk": True, "free": u.free, "total": u.total})
         except Exception: pass
     if not roots and not out: roots = [os.path.expanduser("~")]
     for r in roots:
         try:
             if not os.path.isdir(r) or os.path.islink(r): continue
-            u = shutil.disk_usage(r); out.append({"path": r, "name": os.path.basename(r) or r, "free": u.free, "total": u.total})
+            u = shutil.disk_usage(r)
+            name = (T("Dysk ", "Drive ") + r[:2]) if WIN32 else (os.path.basename(r) or r)
+            out.append({"path": fs(r), "name": name, "free": u.free, "total": u.total})
         except Exception: pass
     return out
 
 def export(sess, dest, who, src_disk=""):
-    EXPORT.update(running=True, done=0, total=0, bytes=0, error=None, dest=dest, files=[])
+    EXPORT.update(running=True, done=0, total=0, bytes=0, error=None, dest=fs(dest), dest_disk=disk_of(dest), files=[])
     try:
         idx = [i for i in sess.order if sess.label[i] in PICK_LABELS]
         EXPORT["total"] = len(idx); os.makedirs(dest, exist_ok=True); bad = []
@@ -593,10 +626,10 @@ def export(sess, dest, who, src_disk=""):
             EXPORT["done"] += 1
         EXPORT["bad"] = bad
         h = json.load(open(HISTORY)) if os.path.exists(HISTORY) else []
-        disk = dest.split("/")[2] if dest.startswith("/Volumes/") else T("Ten Mac", "This Mac")
+        disk = disk_of(dest); EXPORT["dest_disk"] = disk
         h.insert(0, {"date": time.strftime("%Y-%m-%d %H:%M"), "wesele": sess.name,
-                     "kto": who, "wybrane": len(idx), "wszystkie": len(sess.files), "dysk": disk, "folder": dest,
-                     "zrodlo": sess.folder, "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
+                     "kto": who, "wybrane": len(idx), "wszystkie": len(sess.files), "dysk": disk, "folder": fs(dest),
+                     "zrodlo": fs(sess.folder), "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
         atomic_write(HISTORY, json.dumps(h, ensure_ascii=False, indent=1))
         log("eksport", dest, len(idx), "zdjęć, błędów", len(bad))
     except Exception as e:
@@ -624,7 +657,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, dict(lic_state(), lang=lang(), version=VERSION, server=SERVER))
         if u.path == "/api/state":
             d = s.snapshot() if s else {"photos": None}
-            d["version"] = VERSION; d["newver"] = NEWVER["v"]; d["lang"] = lang()
+            d["version"] = VERSION; d["newver"] = NEWVER["v"]; d["lang"] = lang(); d["os"] = sys.platform
             if "upd" not in UPD: UPD["upd"] = update_notice()
             if UPD["upd"] and not UPD.get("shown"): d["updated"] = UPD["upd"]; UPD["shown"] = True
             return self.send(200, d)
@@ -647,10 +680,11 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, json.load(open(HISTORY)) if os.path.exists(HISTORY) else [])
         if u.path == "/api/ls":
             p = unquote(q.get("p", [""])[0]) or ("/Volumes" if os.path.isdir("/Volumes") else os.path.expanduser("~"))
+            if WIN32 and re.fullmatch(r"[A-Za-z]:", p): p += "/"
             try:
                 ds = sorted([d for d in os.listdir(p) if os.path.isdir(os.path.join(p, d)) and not d.startswith((".", "$"))], key=str.lower)
                 nraw = sum(1 for f in os.listdir(p) if f.lower().endswith(RAW_EXT) and not f.startswith("._"))
-            except Exception as e: return self.send(200, {"p": p, "dirs": [], "raw": 0, "error": str(e)})
+            except Exception as e: return self.send(200, {"p": fs(p), "parent": fs(os.path.dirname(p.rstrip("/\\")) or p), "dirs": [], "raw": 0, "error": str(e)})
             # RAW-y w podfolderach (np. „Aparat 1”, „Aparat 2”, drugi fotograf) – do 2 poziomów w dół, z limitem
             sub, budget = {}, [40000]
             def count(d, depth):
@@ -665,9 +699,11 @@ class H(BaseHTTPRequestHandler):
                             elif depth > 0 and e.is_dir(follow_symlinks=False): n += count(e.path, depth - 1)
                 except Exception: pass
                 return n
-            if p not in ("/", "/Volumes", os.path.expanduser("~")) and not os.path.ismount(p):
+            if fs(p).rstrip("/") not in ("", "/Volumes", fs(os.path.expanduser("~"))) and not os.path.ismount(p):
                 for d in ds: sub[d] = count(os.path.join(p, d), 1)
-            return self.send(200, {"p": p, "parent": os.path.dirname(p.rstrip("/")) or "/", "dirs": ds, "raw": nraw, "sub": sub, "raw_all": nraw + sum(sub.values())})
+            par = os.path.dirname(p.rstrip("/\\")) or "/"
+            if WIN32 and re.fullmatch(r"[A-Za-z]:", par): par += "/"
+            return self.send(200, {"p": fs(p), "parent": fs(par), "dirs": ds, "raw": nraw, "sub": sub, "raw_all": nraw + sum(sub.values())})
         return self.send(404, "")
     def do_POST(self):
         u = urlparse(self.path); b = self.body(); s = SESS["s"]
@@ -715,7 +751,7 @@ class H(BaseHTTPRequestHandler):
             if w:
                 import webview
                 r = w.create_file_dialog(webview.FOLDER_DIALOG)
-                return self.send(200, {"folder": r[0] if r else ""})
+                return self.send(200, {"folder": fs(r[0]) if r else ""})
             return self.send(200, {"folder": ""})
         if not s: return self.send(400, {"error": T("Najpierw otwórz folder.", "Open a folder first.")})
         if u.path == "/api/mark":
@@ -742,13 +778,22 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/lightroom":
             # otwiera Lightroom Classic z folderem – Lightroom pokazuje okno importu z tym folderem jako źródłem
             p = b.get("path", "")
-            if sys.platform != "darwin" or not os.path.isdir(p): return self.send(200, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
-            for app in ("Adobe Lightroom Classic", "Lightroom Classic", "Adobe Lightroom Classic CC"):
-                if subprocess.run(["open", "-a", app, p], capture_output=True).returncode == 0: return self.send(200, {"ok": True})
-            return self.send(200, {"error": T("Nie znalazłem Lightroom Classic na tym Macu.", "Lightroom Classic was not found on this Mac.")})
+            if not os.path.isdir(p): return self.send(200, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
+            if sys.platform == "darwin":
+                for app in ("Adobe Lightroom Classic", "Lightroom Classic", "Adobe Lightroom Classic CC"):
+                    if subprocess.run(["open", "-a", app, p], capture_output=True).returncode == 0: return self.send(200, {"ok": True})
+            elif WIN32:
+                import glob
+                pf = [os.environ.get(k) for k in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)") if os.environ.get(k)]
+                exes = [e for d in pf for e in glob.glob(os.path.join(d, "Adobe", "Adobe Lightroom Classic*", "Lightroom.exe"))]
+                if exes:
+                    subprocess.Popen([exes[0], os.path.normpath(p)]); return self.send(200, {"ok": True})
+            return self.send(200, {"error": T("Nie znalazłem Lightroom Classic na tym komputerze.", "Lightroom Classic was not found on this computer.")})
         if u.path == "/api/reveal":
             p = b.get("path", "")
-            if sys.platform == "darwin" and os.path.exists(p): subprocess.Popen(["open", p])
+            if os.path.exists(p):
+                if sys.platform == "darwin": subprocess.Popen(["open", p])
+                elif WIN32: os.startfile(os.path.normpath(p))
             return self.send(200, {"ok": True})
         return self.send(404, "")
 

@@ -1,9 +1,9 @@
 {
- "version": "0.21",
+ "version": "0.22",
  "files": {
-  "selekcja.py": "64a8afcf144095fb99184a47dd4d67e54c4131a9410ebda16fec98eabfd09899",
-  "selekcja.html": "6ed6fa0a3d6f6000b7c53312c3c7b801240099e36a5c7dea2292a39e9e29b202"
+  "selekcja.py": "ddeabf3e2f93fcf9bef113d3d0de8ddb178400d489a8210d53b164b1ef68b3a6",
+  "selekcja.html": "9ee83457c2fbe706f2f9e4505be7d57d9e8225e0fe680168473a26efc86114cb"
  },
- "notes": "Program zamyka się od razu, także w trakcie wczytywania zdjęć. Miejsce, w którym skończyłaś, i wczytane dane są zapisane.",
- "notes_en": "The program now closes immediately, even while photos are loading. Your place and loaded data are saved."
+ "notes": "Przygotowanie wersji na Windows. Na Macu bez zmian w działaniu.",
+ "notes_en": "Groundwork for the Windows version. No changes in how it works on Mac."
 }
