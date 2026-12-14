@@ -24,6 +24,7 @@ jobs:
           )
           $i = 0
           foreach ($u in $urls) { $i++; $ext = [IO.Path]::GetExtension(($u -split '\?')[0]); try { Invoke-WebRequest -Uri $u -OutFile "$d\IMG_$i$ext" -TimeoutSec 120 } catch { Write-Host "pominięto $u" } }
+          Get-ChildItem $d | Where-Object { $_.Length -lt 100000 } | Remove-Item
           Get-ChildItem $d
           "SAMPLES=$env:RUNNER_TEMP\Wesele testowe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Test programu
@@ -31,6 +32,7 @@ jobs:
         run: |
           $env:UV = "$env:USERPROFILE\.local\bin\uv.exe"
           $env:OUT = "$env:RUNNER_TEMP\wynik"
+          $env:PYTHONIOENCODING = "utf-8"
           & $env:UV run --with pillow python test/win_test.py
       - name: Wyniki
         if: always()
