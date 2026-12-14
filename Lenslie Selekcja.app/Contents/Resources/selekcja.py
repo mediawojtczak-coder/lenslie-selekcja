@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.18"
+VERSION = "0.19"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -359,7 +359,7 @@ class Session:
         self.cache = os.path.join(CACHE, self.key); os.makedirs(os.path.join(self.cache, "big"), exist_ok=True)
         os.makedirs(os.path.join(self.cache, "th"), exist_ok=True)
         self.state_path = os.path.join(SUPPORT, f"sesja-{self.key}.json")
-        self.lock = threading.RLock()
+        self.lock = threading.RLock(); self.stopped = False
         files = []
         for r, ds, fs in os.walk(self.folder):
             ds[:] = [d for d in ds if not d.startswith(".")]
@@ -387,6 +387,15 @@ class Session:
         self.want = []
         threading.Thread(target=self._scan, daemon=True).start()
 
+    def stop(self):
+        """Inne wesele otwarte w trakcie wczytywania – przerywa pracę w tle, żeby nie blokowała dysku."""
+        self.stopped = True
+        for p in (self.io, self.pool):
+            try: p.shutdown(wait=False, cancel_futures=True)
+            except Exception: pass
+        try: atomic_write(os.path.join(self.cache, "meta.json"), json.dumps(self.mcache))
+        except Exception: pass
+
     def save_state(self):
         with self.lock:
             st = {"folder": self.folder, "seen": sorted(self.seen), "pos": self.pos_name, "offsets": self.offsets,
@@ -396,6 +405,7 @@ class Session:
     def _scan(self):
         t0 = time.time()
         def one(i):
+            if self.stopped: return
             f = self.files[i]; st = os.stat(f); k = f"{self.names[i]}|{st.st_size}|{int(st.st_mtime)}"
             m = self.mcache.get(k)
             if not m or m.get("mv") != 2:
@@ -404,7 +414,9 @@ class Session:
             self.meta[i] = m; self.meta_count += 1
         self.meta_count = 0
         threading.Thread(target=self._previews, daemon=True).start()
-        list(self.io.map(one, range(len(self.files))))
+        try: list(self.io.map(one, range(len(self.files))))
+        except Exception: pass
+        if self.stopped: return
         self.meta_done = len(self.files)
         try: atomic_write(os.path.join(self.cache, "meta.json"), json.dumps(self.mcache))
         except Exception: pass
@@ -455,7 +467,7 @@ class Session:
         """Podglądy w tle: najpierw okolice miejsca, w którym jest Linda, potem reszta po kolei."""
         done = set(i for i in range(len(self.files)) if os.path.exists(self.cached(i, "big")) and os.path.exists(self.cached(i, "th")))
         self.prev_done = len(done)
-        while len(done) < len(self.files):
+        while len(done) < len(self.files) and not self.stopped:
             with self.lock:
                 order = list(self.order)
                 pos = order.index(self.pos_index()) if self.pos_name else 0
@@ -463,8 +475,12 @@ class Session:
                 ring = order[pos:pos + 60] + order[max(0, pos - 10):pos]
                 todo = [i for i in ring if i not in done] or [i for i in order if i not in done]
             batch = todo[:24]
-            for i, ok in zip(batch, self.pool.map(self.make_preview, batch)):
-                done.add(i)
+            try:
+                for i, ok in zip(batch, self.pool.map(self.make_preview, batch)):
+                    done.add(i)
+            except Exception:
+                if self.stopped: return
+                raise
             self.prev_done = len(done)
         log("podglądy gotowe", len(done))
 
@@ -643,7 +659,7 @@ class H(BaseHTTPRequestHandler):
                             elif depth > 0 and e.is_dir(follow_symlinks=False): n += count(e.path, depth - 1)
                 except Exception: pass
                 return n
-            if p not in ("/", "/Volumes", os.path.expanduser("~")):
+            if p not in ("/", "/Volumes", os.path.expanduser("~")) and not os.path.ismount(p):
                 for d in ds: sub[d] = count(os.path.join(p, d), 1)
             return self.send(200, {"p": p, "parent": os.path.dirname(p.rstrip("/")) or "/", "dirs": ds, "raw": nraw, "sub": sub, "raw_all": nraw + sum(sub.values())})
         return self.send(404, "")
@@ -654,6 +670,11 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/open":
             f = b.get("folder", "")
             if not os.path.isdir(f): return self.send(400, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
+            old = SESS["s"]
+            if old:
+                try: old.save_state()
+                except Exception: pass
+                old.stop()
             SESS["s"] = Session(f); return self.send(200, {"ok": True, "total": len(SESS["s"].files)})
         if u.path == "/api/lic/login":
             code, r = server("/api/login", {"email": b.get("email", ""), "lang": lang()})

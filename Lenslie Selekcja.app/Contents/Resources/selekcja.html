@@ -132,7 +132,7 @@ async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''
  if(r.raw_all||r.raw)$('#openHere').onclick=()=>openFolder(r.p);}
 function sideMin(on){$('#side').classList.toggle('min',on);try{localStorage.setItem('sideMin',on?'1':'0');}catch(e){}if(P.length)setTimeout(show,60);}
 $('#sTog').onclick=()=>sideMin(!$('#side').classList.contains('min'));
-async function openFolder(f){const r=await api('/api/open',{folder:f});if(r.license){licRecheck();return;}if(r.error){toast(r.error);return;}filt=false;cur=0;await load(true);sideMin(true);}
+let opening=false;async function openFolder(f){if(opening)return;opening=true;const oh=$('#openHere');if(oh)oh.textContent=L('Otwieram…','Opening…');let r;try{r=await api('/api/open',{folder:f});}finally{opening=false;}if(r.license){licRecheck();return;}if(r.error){toast(r.error);return;}filt=false;cur=0;await load(true);sideMin(true);}
 $('#sPick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);};
 async function load(first){S=await api('/api/state');applyLang();
  if(S.updated){setTimeout(()=>modal(`<h2>${L('Zaktualizowano do wersji','Updated to version')} ${S.updated.na}</h2><p>${((EN?S.updated.co_en:'')||S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>${L('Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.','Your picks, history and the place where you stopped are unchanged.')}</p><div class="btns"><button class="pri" data-close="1">OK</button></div>`),300);}

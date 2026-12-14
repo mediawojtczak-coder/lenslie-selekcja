@@ -1,9 +1,9 @@
 {
- "version": "0.18",
+ "version": "0.19",
  "files": {
-  "selekcja.py": "9066615ec05cc6d58ee61cd3d4704d894e5aaa66576fd946980326a80bfe8890",
-  "selekcja.html": "098a918556598e06f205250b1067133f5e32b45a7d53ad2e77caf14ee26e70da"
+  "selekcja.py": "d4b07dcb8042dd39936c90c1e137013df683da4bdd4208ced06e97b109821427",
+  "selekcja.html": "c5faba0e9694ed1bb00005323e8db30fa2a8cd39525cc2cf7c205f0139e3485c"
  },
- "notes": "Nowy przycisk „Importuj do Lightrooma”: po eksporcie (i w Historii przy każdym weselu – przycisk Lr) otwiera Lightroom Classic z wybranymi zdjęciami w oknie importu.",
- "notes_en": "New “Import to Lightroom” button: after export (and in History next to each session – the Lr button) it opens Lightroom Classic with your picks in the import window."
+ "notes": "Możesz otworzyć inne wesele, nawet gdy poprzednie jeszcze się wczytuje – program przerywa wczytywanie starego. Na głównym poziomie dysku nie da się już przez pomyłkę otworzyć całego dysku.",
+ "notes_en": "You can open another session even while the previous one is still loading – loading of the old one stops. Opening a whole drive by mistake from its top level is no longer possible."
 }
