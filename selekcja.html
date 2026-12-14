@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pl"><head><meta charset="utf-8"><title>Lenslie Selekcja</title>
+<html lang="pl"><head><meta charset="utf-8"><title>Lenslie Select</title>
 <style>
 :root{--bg:#0f0f11;--p1:#18181b;--p2:#232327;--p3:#2e2e33;--tx:#f2f2f2;--mu:#8e8e93;--gr:#5DCAA5;--grd:#04342C;--bl:#378ADD;--rd:#E24B4A;--am:#EF9F27}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;overflow:hidden;user-select:none}
@@ -8,7 +8,20 @@ button:hover{background:var(--p3)}button.pri{background:var(--tx);color:var(--bg
 button:disabled{opacity:.4;cursor:default}
 .cap{background:rgba(24,24,27,.86);border-radius:18px;padding:6px 12px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
-#app{display:grid;grid-template-rows:auto 1fr auto auto;height:100%}
+#wrap{display:flex;height:100%}
+#app{display:grid;grid-template-rows:auto 1fr auto auto;height:100%;flex:1;min-width:0}
+#side{flex:0 0 270px;width:270px;background:var(--p1);display:flex;flex-direction:column;min-height:0;border-right:1px solid #1d1d21}
+#side .sh{display:flex;align-items:center;gap:8px;padding:12px 10px 8px 14px}
+#side .sh b{flex:1;font-size:13px}
+#side .sb{flex:1;overflow:auto;padding:0 8px 12px}
+#side .sb .row{background:transparent;padding:7px 8px;margin:0;border-radius:8px;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side .sb .row:hover{background:var(--p2)}#side .sb .row.cur{background:var(--p2);outline:1.5px solid var(--gr)}
+#side .sec{color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:10px 8px 4px}
+#side .path{color:var(--mu);font-size:11px;margin:4px 8px 6px;word-break:break-all}
+#side.min{flex-basis:44px;width:44px}#side.min .sb,#side.min .sh b,#side.min .sh #sPick{display:none}#side.min .sh{padding:12px 6px;justify-content:center}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--mu);text-align:center;padding:20px}
+#stage.nofoto #big,#stage.nofoto .ov,#stage.nofoto #ring{display:none}
+#empty h2{color:var(--tx);margin:0;font-size:20px}
 #top{display:flex;align-items:center;gap:12px;padding:12px 16px}
 #title{flex:1;min-width:0}#title b{font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#title span{color:var(--mu)}
 .tiles{display:flex;gap:8px}
@@ -55,14 +68,15 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
 .pane .pr{position:absolute;inset:0;pointer-events:none;border-radius:4px;z-index:3}
 .pane .pc{position:absolute;top:10px;left:10px;z-index:4}
 .pane.act .pr{outline:2px solid #fff;outline-offset:-2px}
+#lic{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;align-items:center;justify-content:center}
+#lic .box{min-width:440px;max-width:480px}
+#lic input{margin:4px 0 10px}
+#payb{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:31;display:none;background:#3a2410;color:#f6d3a6}
 #toast{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);z-index:20;display:none}
 </style></head><body>
-<div id="start"><div class="box" style="min-width:520px">
- <h2>Lenslie Selekcja</h2><p data-en="Open the folder with the whole wedding (all RAW files from your cards). Original files are never changed.">Otwórz folder z całym weselem (wszystkie RAW-y z kart). Oryginalne pliki nie są zmieniane.</p>
- <div style="display:flex;gap:8px;margin-bottom:10px"><button class="pri" id="pick" data-en="Choose folder…">Wybierz folder…</button><span style="flex:1"></span><span id="ver" style="color:var(--mu);align-self:center"></span></div>
- <div id="browser"></div>
-</div></div>
-
+<div id="wrap">
+<div id="side"><div class="sh"><button id="sTog" title="Zwiń / rozwiń" data-en-title="Collapse / expand" style="width:30px;padding:6px 0">☰</button><b data-en="Folders">Foldery</b><button id="sPick" title="Wybierz folder…" data-en-title="Choose folder…" style="padding:5px 10px">…</button></div>
+ <div class="sb" id="browser"></div></div>
 <div id="app">
  <div id="top">
   <svg width="38" height="38" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#2a2a2e" stroke-width="4"/><circle id="ringp" cx="18" cy="18" r="15" fill="none" stroke="#5DCAA5" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 18 18)"/></svg>
@@ -74,7 +88,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
   </div>
   <button id="bTime" data-en="Camera time">Czas aparatów</button><button id="bHist" data-en="History">Historia</button><button id="bKeys" title="Skróty klawiszowe" data-en-title="Keyboard shortcuts" style="width:34px;padding:7px 0">?</button><button class="pri" id="bDone">Gotowe</button>
  </div>
- <div id="stage"><img id="big" alt="" style="cursor:zoom-in"><div id="zoom" class="zoom"><img id="zimg" alt=""></div><div id="ring"></div>
+ <div id="stage"><div id="empty"><h2>Lenslie Select</h2><div data-en="Choose a folder with the whole session on the left (all RAW files from your cards).&lt;br&gt;Original files are never changed.">Wybierz po lewej folder z całym weselem (wszystkie RAW-y z kart).<br>Oryginalne pliki nie są zmieniane.</div><span id="ver" style="font-size:11px"></span></div><img id="big" alt="" style="cursor:zoom-in"><div id="zoom" class="zoom"><img id="zimg" alt=""></div><div id="ring"></div>
   <div id="cmp"><div class="pane" id="pA"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div><div class="pane" id="pB"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div></div>
   <div class="ov" style="top:12px;left:12px"><span class="cap" id="cStat"></span><span class="cap" id="cSer" style="display:none;cursor:pointer"></span></div>
   <div class="ov" style="top:12px;right:12px"><span class="cap" id="cInfo"></span></div>
@@ -83,6 +97,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
  <div id="strip"></div>
  <div id="map"><canvas id="mapc"></canvas></div>
 </div>
+</div>
 
 <div id="series"><div style="display:flex;align-items:center;gap:10px"><b id="sTitle" style="font-size:15px;flex:1"></b><span class="cap" data-en="hover = preview · click or &lt;span class=&quot;kb&quot;&gt;1&lt;/span&gt;–&lt;span class=&quot;kb&quot;&gt;9&lt;/span&gt; = pick/unpick · &lt;span class=&quot;kb&quot;&gt;↓&lt;/span&gt; next series · &lt;span class=&quot;kb&quot;&gt;Esc&lt;/span&gt; close">najedź = podgląd · klik lub <span class="kb">1</span>–<span class="kb">9</span> = biorę/zdejmij · <span class="kb">↓</span> następna seria · <span class="kb">Esc</span> zamknij</span></div>
  <div id="sbig"><img id="simg" alt=""><div id="sring" style="position:absolute;inset:0;border-radius:14px;pointer-events:none"></div></div>
@@ -90,29 +105,40 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
 
 <div class="modal" id="m"><div class="box" id="mb"></div></div>
 <div id="toast" class="cap"></div>
+<div id="lic"><div class="box" id="licb"></div></div>
+<div id="payb" class="cap"><span id="paybt"></span><button class="pri" id="paybb" style="padding:4px 12px"></button></div>
 <div id="newv" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;display:none" class="cap"><span id="newvt"></span><button class="pri" id="newvb" style="padding:4px 12px" data-en="Restart">Uruchom ponownie</button></div>
 
 <script>
 const $=s=>document.querySelector(s);let EN=false,LOC='pl-PL';const L=(pl,en)=>EN?en:pl;
-function applyLang(){EN=S&&S.lang==='en';LOC=EN?'en-GB':'pl-PL';document.documentElement.lang=EN?'en':'pl';document.querySelectorAll('[data-en]').forEach(e=>{if(e.dataset.pl==null)e.dataset.pl=e.innerHTML;e.innerHTML=EN?e.dataset.en:e.dataset.pl;});document.querySelectorAll('[data-en-title]').forEach(e=>{if(e.dataset.plTitle==null)e.dataset.plTitle=e.title;e.title=EN?e.dataset.enTitle:e.dataset.plTitle;});}
+let LIC=null;
+function applyLang(){EN=((S&&S.lang)||(LIC&&LIC.lang))==='en';LOC=EN?'en-GB':'pl-PL';document.documentElement.lang=EN?'en':'pl';document.querySelectorAll('[data-en]').forEach(e=>{if(e.dataset.pl==null)e.dataset.pl=e.innerHTML;e.innerHTML=EN?e.dataset.en:e.dataset.pl;});document.querySelectorAll('[data-en-title]').forEach(e=>{if(e.dataset.plTitle==null)e.dataset.plTitle=e.title;e.title=EN?e.dataset.enTitle:e.dataset.plTitle;});}
 let soff=0,wacc=0,S=null,P=[],cur=0,filt=false,byI={},seenQ=new Set(),seenT=null,serOpen=null,serHov=0;
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='inline-flex';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200);}
 function fmtT(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function gb(b){return (b/1e9).toFixed(b>1e11?0:1).replace('.',EN?'.':',')+' GB';}
 // ---------- start ----------
-async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''));const b=$('#browser');
- b.innerHTML=`<div style="color:var(--mu);margin:6px 0">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← ${L('Powrót','Back')}</div>`:'')+
- r.dirs.map(d=>`<div class="row" data-p="${(r.p.replace(/\/$/,'')+'/'+d)}">📁 ${d}</div>`).join('')+
- (r.raw?`<div class="btns"><button class="pri" id="openHere">${L(`Otwórz ten folder (${r.raw} RAW-ów)`,`Open this folder (${r.raw} RAW files)`)}</button></div>`:'');
- b.querySelectorAll('.row').forEach(e=>e.onclick=()=>browse(e.dataset.p));
- if(r.raw)$('#openHere').onclick=()=>openFolder(r.p);}
-async function openFolder(f){const r=await api('/api/open',{folder:f});if(r.error){toast(r.error);return;}$('#start').style.display='none';await load(true);}
-$('#pick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);else browse('');};
+let curDir='',sideDisks=null;
+async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''));curDir=r.p;const b=$('#browser');
+ if(!sideDisks)sideDisks=await api('/api/disks').catch(()=>[]);
+ const cur=(S&&S.folder)||'';
+ b.innerHTML=`<div class="sec">${L('Dyski','Drives')}</div>`+sideDisks.map(d=>`<div class="row${r.p.startsWith(d.path)?' on':''}" data-p="${d.path}" title="${d.path}">💾 ${d.name}</div>`).join('')+
+  `<div class="sec">${L('Foldery','Folders')}</div><div class="path">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← ${L('W górę','Up')}</div>`:'')+
+  (r.raw_all||r.raw?`<div class="row cur" id="openHere" style="color:var(--gr)" title="${L('Razem z podfolderami','Including subfolders')}">▶ ${L(`Otwórz ten folder (${r.raw_all||r.raw} RAW)`,`Open this folder (${r.raw_all||r.raw} RAW)`)}</div>`:'')+
+  r.dirs.map(d=>{const fp=r.p.replace(/\/$/,'')+'/'+d;const n=(r.sub||{})[d];return `<div class="row${fp===cur?' cur':''}" data-p="${fp}" title="${d}">📁 ${d}${n?` <span style="color:var(--mu);margin-left:auto">${n}</span>`:''}</div>`;}).join('')+
+  (r.dirs.length?'':`<div class="path">${L('Brak podfolderów','No subfolders')}</div>`);
+ b.querySelectorAll('.row[data-p]').forEach(e=>e.onclick=()=>browse(e.dataset.p));
+ if(r.raw_all||r.raw)$('#openHere').onclick=()=>openFolder(r.p);}
+function sideMin(on){$('#side').classList.toggle('min',on);try{localStorage.setItem('sideMin',on?'1':'0');}catch(e){}if(P.length)setTimeout(show,60);}
+$('#sTog').onclick=()=>sideMin(!$('#side').classList.contains('min'));
+async function openFolder(f){const r=await api('/api/open',{folder:f});if(r.license){licRecheck();return;}if(r.error){toast(r.error);return;}filt=false;cur=0;await load(true);sideMin(true);}
+$('#sPick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);};
 async function load(first){S=await api('/api/state');applyLang();
  if(S.updated){setTimeout(()=>modal(`<h2>${L('Zaktualizowano do wersji','Updated to version')} ${S.updated.na}</h2><p>${((EN?S.updated.co_en:'')||S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>${L('Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.','Your picks, history and the place where you stopped are unchanged.')}</p><div class="btns"><button class="pri" data-close="1">OK</button></div>`),300);}
- $('#ver').textContent=L('wersja ','version ')+(S.version||'');if(!S.photos){$('#start').style.display='flex';browse('');return;}
- $('#start').style.display='none';P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);
+ $('#ver').textContent=L('wersja ','version ')+(S.version||'');$('#empty').style.display=S.photos?'none':'flex';$('#stage').classList.toggle('nofoto',!S.photos);if(!S.photos){P=[];sideMin(false);browse('');return;}
+ if(first){browse(S.folder.replace(/\/[^\/]+\/?$/,'')||'/');sideMin(true);}
+ P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);
  if(first){const k=P.findIndex(p=>p.n===(S.pos||'').split('/').pop());
   if(k>0){cur=k;modal(`<h2>${L('Wrócić w to samo miejsce?','Continue where you left off?')}</h2><p>${L(`Ostatnio skończyłaś na zdjęciu ${k+1} z ${P.length}. Wszystkie oznaczenia są zapisane.`,`Last time you stopped at photo ${k+1} of ${P.length}. All picks are saved.`)}</p><div class="btns"><button id="rS">${L('Od początku','From the start')}</button><button class="pri" id="rY">${L('Wróć do','Go to')} ${k+1}</button></div>`);
    $('#rY').onclick=()=>{closeM();show();};$('#rS').onclick=()=>{cur=0;closeM();show();};}else cur=0;}
@@ -188,7 +214,9 @@ function keysDlg(){const K=x=>`<span class="kb">${x}</span>`;const rows=[
 [L('kółko myszy','mouse wheel'),L('przewijanie paska miniatur','scroll the thumbnail strip')],[K('?'),L('to okienko','this window')]];
  modal(`<h2>${L('Skróty klawiszowe','Keyboard shortcuts')}</h2><table>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
 <div style="margin-top:14px;display:flex;align-items:center;gap:8px"><span style="color:var(--mu);flex:1">Język / Language</span><button id="lgPL" ${EN?'':'class="pri"'}>Polski</button><button id="lgEN" ${EN?'class="pri"':''}>English</button></div>
+${LIC&&LIC.email?`<div style="margin-top:10px;display:flex;align-items:center;gap:8px"><span style="color:var(--mu);flex:1">${L('Konto','Account')}: ${LIC.email}${LIC.free?L(' (bezpłatne)',' (free)'):''}</span>${LIC.free?'':`<button id="acP">${L('Zarządzaj abonamentem','Manage subscription')}</button>`}<button id="acO">${L('Wyloguj','Sign out')}</button></div>`:''}
 <div class="btns"><button class="pri" data-close="1">OK</button></div>`);
+ if($('#acP'))$('#acP').onclick=()=>api('/api/lic/portal',{});if($('#acO'))$('#acO').onclick=()=>{closeM();licLogout();};
  const setL=async l=>{await api('/api/lang',{lang:l});S.lang=l;applyLang();closeM();if(P.length)show();keysDlg();};$('#lgPL').onclick=()=>setL('pl');$('#lgEN').onclick=()=>setL('en');}
 $('#bKeys').onclick=keysDlg;
 // ---------- lupa 100% ----------
@@ -259,5 +287,33 @@ document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.
  if(e.key==='ArrowRight'){move(1);}else if(e.key==='ArrowLeft'){move(-1);}else if(e.key==='1'){setPick(cur,true);}else if(e.key==='0'){setPick(cur,false);}
  else if(e.key==='s'||e.key==='S'){zoomOff();openSeries();}else if(e.key==='z'||e.key==='Z'){zoomToggle();}else if(e.key==='c'||e.key==='C'){zoomOff();cmpOpen();}else if(e.key==='Escape'&&zoomOn){zoomOff();}else if(e.key==='?'){keysDlg();}else if(e.key==='Home'){cur=vis()[0]??0;show();}else if(e.key==='End'){const v=vis();cur=v[v.length-1]??0;show();}else return;e.preventDefault();});
 window.addEventListener('resize',()=>{if(P.length)show();});
-load(true);
+// ---------- licencja ----------
+function licView(st){const b=$('#licb');const e=(LIC&&LIC.email)||'';
+ if(st==='login'){b.innerHTML=`<h2>${L('Zaloguj się','Sign in')}</h2><p>${L('Wpisz adres e-mail, którym opłacasz abonament Lenslie Select. Wyślemy Ci jednorazowy kod.','Enter the email address of your Lenslie Select subscription. We will send you a one-time code.')}</p>
+  <input type="text" id="lE" placeholder="${L('twoj@email.pl','your@email.com')}" value="${e}"><div id="lC" style="display:none"><div style="color:var(--mu);margin-top:6px">${L('Kod z maila','Code from the email')}</div><input type="text" id="lK" inputmode="numeric" maxlength="6" placeholder="123456"></div>
+  <p id="lM" style="min-height:18px"></p><div class="btns"><button id="lBuy">${L('Nie masz abonamentu? Kup','No subscription? Buy')}</button><button class="pri" id="lGo">${L('Wyślij kod','Send code')}</button></div>`;
+  let step=1;const go=async()=>{const m=$('#lM');
+   if(step===1){const em=$('#lE').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){m.textContent=L('Wpisz poprawny adres e-mail.','Enter a valid email address.');return;}
+    $('#lGo').disabled=true;m.textContent=L('Wysyłam kod…','Sending the code…');const r=await api('/api/lic/login',{email:em});$('#lGo').disabled=false;
+    if(r.ok){step=2;$('#lC').style.display='';$('#lK').focus();$('#lGo').textContent=L('Zaloguj','Sign in');m.textContent=L(`Kod wysłany na ${em}. Sprawdź też spam.`,`Code sent to ${em}. Check spam too.`);}
+    else m.textContent=r.error==='no_sub'?L('Ten adres nie ma aktywnego abonamentu.','This address has no active subscription.'):r.error==='offline'?L('Brak połączenia z internetem.','No internet connection.'):L('Coś poszło nie tak. Spróbuj za chwilę.','Something went wrong. Try again in a moment.');}
+   else{$('#lGo').disabled=true;const r=await api('/api/lic/verify',{code:$('#lK').value});$('#lGo').disabled=false;
+    if(r.ok){LIC=Object.assign(LIC||{},r);licGate();}
+    else m.textContent=r.error==='code'?L('Zły kod. Sprawdź i wpisz jeszcze raz.','Wrong code. Check it and try again.'):r.error==='expired'?L('Kod wygasł. Wyślij nowy.','The code has expired. Send a new one.'):L('Coś poszło nie tak. Spróbuj za chwilę.','Something went wrong. Try again in a moment.');
+    if(r.error==='expired'){step=1;$('#lGo').textContent=L('Wyślij kod','Send code');}}};
+  $('#lGo').onclick=go;b.querySelectorAll('input').forEach(i=>i.onkeydown=ev=>{if(ev.key==='Enter')go();});$('#lBuy').onclick=()=>api('/api/lic/buy',{});setTimeout(()=>$('#lE').focus(),50);}
+ else if(st==='blocked'){b.innerHTML=`<h2>${L('Abonament nieopłacony','Subscription not paid')}</h2><p>${L(`Abonament dla ${e} nie jest aktywny, więc program nie działa. Twoje wcześniejsze wybory są bezpieczne w plikach XMP obok zdjęć.`,`The subscription for ${e} is not active, so the program does not work. Your earlier picks are safe in the XMP files next to your photos.`)}</p>
+  <p id="lM" style="min-height:18px"></p><div class="btns"><button id="lOut">${L('Wyloguj','Sign out')}</button><button id="lRe">${L('Sprawdź ponownie','Check again')}</button><button class="pri" id="lPay">${L('Opłać abonament','Pay for subscription')}</button></div>`;
+  $('#lPay').onclick=()=>api('/api/lic/portal',{});$('#lRe').onclick=licRecheck;$('#lOut').onclick=licLogout;}
+ else if(st==='offline'){b.innerHTML=`<h2>${L('Połącz się z internetem','Connect to the internet')}</h2><p>${L(`Program nie łączył się z serwerem od ponad 7 dni. Połącz się z internetem, żeby potwierdzić abonament.`,`The program has not reached the server for more than 7 days. Connect to the internet to confirm your subscription.`)}</p><p id="lM" style="min-height:18px"></p><div class="btns"><button class="pri" id="lRe">${L('Sprawdź ponownie','Check again')}</button></div>`;$('#lRe').onclick=licRecheck;}
+ $('#lic').style.display='flex';}
+async function licRecheck(){const m=$('#lM');if(m)m.textContent=L('Sprawdzam…','Checking…');LIC=Object.assign(LIC||{},await api('/api/lic/recheck',{}));licGate();if($('#lM')&&!['ok','past_due'].includes(LIC.state))$('#lM').textContent=L('Abonament nadal nieaktywny.','The subscription is still not active.');}
+async function licLogout(){await api('/api/lic/logout',{});LIC=Object.assign(LIC||{},{state:'login',email:''});licGate();}
+let licStarted=false;
+function licGate(){applyLang();const st=LIC.state;
+ const pb=$('#payb');if(st==='past_due'){$('#paybt').textContent=L('Płatność za abonament nie przeszła. Zaktualizuj kartę.','Your subscription payment failed. Please update your card.');$('#paybb').textContent=L('Zaktualizuj','Update');$('#paybb').onclick=()=>api('/api/lic/portal',{});pb.style.display='inline-flex';}else pb.style.display='none';
+ if(st==='ok'||st==='past_due'){$('#lic').style.display='none';if(!licStarted){licStarted=true;load(true);}return;}
+ licView(st);}
+async function licPoll(){try{LIC=Object.assign(LIC||{},await api('/api/license'));if(licStarted||LIC.state!=='login')licGate();}catch(e){}setTimeout(licPoll,600000);}
+(async()=>{LIC=await api('/api/license');licGate();setTimeout(licPoll,600000);})();
 </script></body></html>

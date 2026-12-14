@@ -1,9 +1,9 @@
 {
- "version": "0.15",
+ "version": "0.16",
  "files": {
-  "selekcja.py": "934cc59ccea3fb2360fdff5f82e2a90d74f85b9eb6d63dc265823fde887e6d39",
-  "selekcja.html": "d7d458b2eae111402dce79ed71cf2b6625aac2c440a487b948b3739f845f1f04"
+  "selekcja.py": "f417a80b4afbae4d9b20d5a0c1410a9bc8497651444150ca714026f57c29d5c7",
+  "selekcja.html": "737cd631e9948050869fb36ce07da288fd27dc294d60c842de335907ffd5eff5"
  },
- "notes": "Program jest teraz także po angielsku. Język ustawia się sam według języka Maca, a zmienisz go w okienku „?”.",
- "notes_en": "The program is now available in English. The language follows your Mac’s language; you can change it in the “?” window."
+ "notes": "Program nazywa się teraz Lenslie Select. Foldery i dyski są w panelu po lewej (zwijasz go przyciskiem ☰). Doszło logowanie do konta, a aktualizacje przychodzą z naszego serwera.",
+ "notes_en": "The program is now called Lenslie Select. Folders and drives are in the left panel (collapse it with ☰). You sign in to your account, and updates come from our server."
 }

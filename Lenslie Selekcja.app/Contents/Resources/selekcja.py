@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.15"
+VERSION = "0.16"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -63,6 +63,64 @@ def atomic_write(path, data):
         f.write(data if isinstance(data, bytes) else data.encode("utf-8")); f.flush(); os.fsync(f.fileno())
     os.replace(tmp, path)
 
+# ---------- licencja (abonament) ----------
+SERVER = os.environ.get("LS_SERVER", "https://pick.lenslie.com").rstrip("/")
+LICFILE = os.path.join(SUPPORT, "licencja.json")
+OFFLINE_DAYS = 7          # tyle dni program działa bez połączenia z serwerem
+LIC_LOCK = threading.Lock()
+LOGIN = {}
+
+def lic_load():
+    try: return json.load(open(LICFILE))
+    except Exception: return {}
+
+def lic_save(d):
+    with LIC_LOCK: atomic_write(LICFILE, json.dumps(d))
+
+def server(path, payload=None, timeout=10):
+    """Zapytanie do serwera Lenslie Selekcja. Zwraca (kod HTTP, odpowiedź) albo (0, None) bez internetu."""
+    import urllib.request, urllib.error
+    data = json.dumps(payload or {}).encode()
+    req = urllib.request.Request(SERVER + path, data=data, headers={"Content-Type": "application/json", "User-Agent": "LenslieSelekcja/" + VERSION})
+    try:
+        r = urllib.request.urlopen(req, timeout=timeout); return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read() or b"{}")
+        except Exception: return e.code, {}
+    except Exception as e:
+        log("serwer niedostępny", path, repr(e)); return 0, None
+
+def lic_check():
+    """Pyta serwer o stan abonamentu i zapisuje wynik. Bez internetu nic nie zmienia."""
+    d = lic_load()
+    if not d.get("license"): return d
+    code, r = server("/api/status", {"license": d["license"]})
+    if code == 200 and r:
+        d.update(status=r.get("status"), until=r.get("until"), cancel=r.get("cancel"), free=r.get("free"), checked=time.time())
+        if r.get("status") in ("active", "past_due"): d["last_ok"] = time.time()
+        lic_save(d)
+    elif code == 401:
+        d.update(status="none", checked=time.time()); lic_save(d)
+    return d
+
+def lic_state():
+    """ok | past_due | login (brak konta) | blocked (abonament nieopłacony) | offline (za długo bez internetu)"""
+    if os.environ.get("LS_NO_LICENSE"): return {"state": "ok"}
+    d = lic_load()
+    if not d.get("license"): return {"state": "login"}
+    base = {"email": d.get("email"), "until": d.get("until"), "cancel": d.get("cancel"), "free": d.get("free")}
+    if d.get("status") == "none": return dict(base, state="blocked")
+    if time.time() - d.get("last_ok", 0) > OFFLINE_DAYS * 86400: return dict(base, state="offline")
+    return dict(base, state="past_due" if d.get("status") == "past_due" else "ok")
+
+def lic_ok(): return lic_state()["state"] in ("ok", "past_due")
+
+def watch_license():
+    while True:
+        try: lic_check()
+        except Exception as e: log("licencja", repr(e))
+        time.sleep(4 * 3600)
+
 # ---------- automatyczne aktualizacje ----------
 def _v(x): return tuple(int(p) for p in re.findall(r"\d+", str(x)))
 
@@ -72,6 +130,13 @@ def update_check():
     import urllib.request
     try:
         def get(name):
+            # 1) serwer Lenslie Selekcja (tylko z ważną licencją), 2) GitHub (okres przejściowy)
+            lic = lic_load().get("license")
+            if lic:
+                try:
+                    return urllib.request.urlopen(urllib.request.Request(SERVER + "/api/update?f=" + name, headers={"X-License": lic, "User-Agent": "LenslieSelekcja"}), timeout=8).read()
+                except Exception:
+                    pass
             # najpierw API GitHuba (zawsze aktualne), a gdy niedostępne – zwykły adres raw (może być opóźniony o kilka minut)
             if not os.environ.get("LS_REPO"):
                 try:
@@ -107,6 +172,12 @@ UPD_TARGET = {"dir": None}
 
 def remote_version():
     import urllib.request
+    lic = lic_load().get("license")
+    if lic:
+        try:
+            return json.loads(urllib.request.urlopen(urllib.request.Request(SERVER + "/api/update?f=version.json", headers={"X-License": lic, "User-Agent": "LenslieSelekcja"}), timeout=8).read())["version"]
+        except Exception:
+            pass
     try:
         u = "https://api.github.com/repos/mediawojtczak-coder/lenslie-selekcja/contents/version.json?ref=main"
         return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"Accept": "application/vnd.github.raw", "User-Agent": "LenslieSelekcja"}), timeout=6).read())["version"]
@@ -527,6 +598,8 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); q = parse_qs(u.query); s = SESS["s"]
         if u.path in ("/", "/index.html"):
             return self.send(200, open(os.path.join(HERE, "selekcja.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path == "/api/license":
+            return self.send(200, dict(lic_state(), lang=lang(), version=VERSION, server=SERVER))
         if u.path == "/api/state":
             d = s.snapshot() if s else {"photos": None}
             d["version"] = VERSION; d["newver"] = NEWVER["v"]; d["lang"] = lang()
@@ -556,14 +629,56 @@ class H(BaseHTTPRequestHandler):
                 ds = sorted([d for d in os.listdir(p) if os.path.isdir(os.path.join(p, d)) and not d.startswith((".", "$"))], key=str.lower)
                 nraw = sum(1 for f in os.listdir(p) if f.lower().endswith(RAW_EXT) and not f.startswith("._"))
             except Exception as e: return self.send(200, {"p": p, "dirs": [], "raw": 0, "error": str(e)})
-            return self.send(200, {"p": p, "parent": os.path.dirname(p.rstrip("/")) or "/", "dirs": ds, "raw": nraw})
+            # RAW-y w podfolderach (np. „Aparat 1”, „Aparat 2”, drugi fotograf) – do 2 poziomów w dół, z limitem
+            sub, budget = {}, [40000]
+            def count(d, depth):
+                n = 0
+                try:
+                    with os.scandir(d) as it:
+                        for e in it:
+                            budget[0] -= 1
+                            if budget[0] < 0: return n
+                            if e.name.startswith((".", "$")): continue
+                            if e.is_file() and e.name.lower().endswith(RAW_EXT): n += 1
+                            elif depth > 0 and e.is_dir(follow_symlinks=False): n += count(e.path, depth - 1)
+                except Exception: pass
+                return n
+            if p not in ("/", "/Volumes", os.path.expanduser("~")):
+                for d in ds: sub[d] = count(os.path.join(p, d), 1)
+            return self.send(200, {"p": p, "parent": os.path.dirname(p.rstrip("/")) or "/", "dirs": ds, "raw": nraw, "sub": sub, "raw_all": nraw + sum(sub.values())})
         return self.send(404, "")
     def do_POST(self):
         u = urlparse(self.path); b = self.body(); s = SESS["s"]
+        if u.path in ("/api/open", "/api/mark", "/api/export", "/api/undo") and not lic_ok():
+            return self.send(403, {"error": T("Abonament nieaktywny.", "Subscription inactive."), "license": True})
         if u.path == "/api/open":
             f = b.get("folder", "")
             if not os.path.isdir(f): return self.send(400, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
             SESS["s"] = Session(f); return self.send(200, {"ok": True, "total": len(SESS["s"].files)})
+        if u.path == "/api/lic/login":
+            code, r = server("/api/login", {"email": b.get("email", ""), "lang": lang()})
+            if not code: return self.send(200, {"error": "offline"})
+            if r and r.get("ticket"): LOGIN["ticket"] = r["ticket"]; LOGIN["email"] = b.get("email", "").strip().lower(); return self.send(200, {"ok": True})
+            return self.send(200, {"error": (r or {}).get("error", "server")})
+        if u.path == "/api/lic/verify":
+            code, r = server("/api/verify", {"ticket": LOGIN.get("ticket"), "code": b.get("code", "")})
+            if not code: return self.send(200, {"error": "offline"})
+            if r and r.get("license"):
+                lic_save({"license": r["license"], "email": r.get("email"), "status": r.get("status"), "until": r.get("until"), "free": r.get("free"), "checked": time.time(), "last_ok": time.time() if r.get("status") in ("active", "past_due") else 0})
+                return self.send(200, dict(lic_state(), ok=True))
+            return self.send(200, {"error": (r or {}).get("error", "server")})
+        if u.path == "/api/lic/recheck":
+            lic_check(); return self.send(200, lic_state())
+        if u.path == "/api/lic/portal":
+            d = lic_load(); code, r = server("/api/portal", {"license": d.get("license"), "lang": lang()})
+            url = (r or {}).get("url") or (r or {}).get("buy") or (SERVER + ("/en" if lang() == "en" else "/"))
+            webbrowser.open(url); return self.send(200, {"ok": True, "url": url})
+        if u.path == "/api/lic/buy":
+            webbrowser.open(SERVER + ("/en" if lang() == "en" else "/")); return self.send(200, {"ok": True})
+        if u.path == "/api/lic/logout":
+            try: os.remove(LICFILE)
+            except Exception: pass
+            return self.send(200, {"ok": True})
         if u.path == "/api/lang":
             st = settings(); st["lang"] = b.get("lang") if b.get("lang") in ("pl", "en") else None
             atomic_write(SETTINGS, json.dumps(st)); return self.send(200, {"ok": True, "lang": lang()})
@@ -620,6 +735,7 @@ def main():
     srv = ThreadingHTTPServer(("127.0.0.1", port), H); url = f"http://127.0.0.1:{srv.server_address[1]}/"
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     if not os.environ.get("LS_NO_UPDATE"): threading.Thread(target=watch_updates, daemon=True).start()
+    if not os.environ.get("LS_NO_LICENSE"): threading.Thread(target=watch_license, daemon=True).start()
     log("start", VERSION, url)
     if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]): SESS["s"] = Session(sys.argv[1])
     if os.environ.get("LS_HEADLESS"):
@@ -627,10 +743,10 @@ def main():
         while True: time.sleep(3600)
     try:
         if sys.platform == "darwin":
-            try:   # nazwa w menu i w Docku: „Lenslie Selekcja” zamiast „python”
+            try:   # nazwa w menu i w Docku: „Lenslie Select” zamiast „python”
                 from Foundation import NSBundle
                 info = NSBundle.mainBundle().infoDictionary()
-                info["CFBundleName"] = "Lenslie Selekcja"; info["CFBundleDisplayName"] = "Lenslie Selekcja"
+                info["CFBundleName"] = "Lenslie Select"; info["CFBundleDisplayName"] = "Lenslie Select"
             except Exception as e: log("nazwa:", repr(e))
         import webview
         # okno w tej samej wielkości i miejscu, w jakim zostało zamknięte (pierwszy raz: prawie cały ekran)
@@ -643,7 +759,7 @@ def main():
             except Exception: geo = {"w": 1440, "h": 920}
         kw = {"width": max(1000, int(geo.get("w", 1440))), "height": max(700, int(geo.get("h", 920)))}
         if "x" in geo and "y" in geo: kw.update(x=int(geo["x"]), y=int(geo["y"]))
-        WIN["w"] = webview.create_window("Lenslie Selekcja", url, min_size=(1000, 700), background_color="#0f0f11", **kw)
+        WIN["w"] = webview.create_window("Lenslie Select", url, min_size=(1000, 700), background_color="#0f0f11", **kw)
         cur_geo = dict(geo)
         tmr = {"t": None}
         def save_geo():
