@@ -39,6 +39,14 @@ try:
     time.sleep(5); ex = api(8765, "/api/export"); L("export state:", ex)
     if ex.get("error"): ok = False
     L("history:", api(8765, "/api/history")[:1])
+    for _ in range(60):   # AI: cechy zdjęć i propozycje (numpy + OpenCV na Windows)
+        a = api(8765, "/api/progress").get("ai") or {}
+        if a.get("done", 0) >= a.get("total", 1) and a.get("ver"): break
+        time.sleep(2)
+    L("AI:", a); st2 = api(8765, "/api/state"); L("AI zdjęcia:", [(x["n"], x["ai"], x["ap"]) for x in st2["photos"]])
+    if not a.get("ver") or not any(x["ai"] for x in st2["photos"]): ok = False
+    try: L("log:", (pathlib.Path(os.environ["APPDATA"]) / "Lenslie Selekcja" / "log.txt").read_text(encoding="utf-8")[-1500:])
+    except Exception as e: L("log BŁĄD", repr(e))
     L("lightroom:", api(8765, "/api/lightroom", {"path": dest + "/Test eksport"}))
     if not (len(st["photos"]) > 0 and len(img) > 1000): ok = False
 except Exception as e:
