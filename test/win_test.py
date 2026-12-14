@@ -36,7 +36,8 @@ try:
     L("mark:", api(8765, "/api/mark", {"i": st["photos"][0]["i"], "pick": True}))
     dest = str(pathlib.Path(os.environ["USERPROFILE"]) / "Desktop").replace("\\", "/")
     L("export:", api(8765, "/api/export", {"disk": dest, "folder": "Test eksport", "who": "CI", "src_disk": "C:"}))
-    time.sleep(5); L("export state:", api(8765, "/api/export"))
+    time.sleep(5); ex = api(8765, "/api/export"); L("export state:", ex)
+    if ex.get("error"): ok = False
     L("history:", api(8765, "/api/history")[:1])
     L("lightroom:", api(8765, "/api/lightroom", {"path": dest + "/Test eksport"}))
     if not (len(st["photos"]) > 0 and len(img) > 1000): ok = False
@@ -44,7 +45,9 @@ except Exception as e:
     L("BŁĄD:", repr(e)); ok = False
 finally:
     p.kill()
-# okno programu (pywebview / WebView2) + zrzut ekranu
+# okno programu (pywebview / WebView2) + zrzut ekranu – po polsku
+sd = pathlib.Path(os.environ["APPDATA"]) / "Lenslie Selekcja"; sd.mkdir(parents=True, exist_ok=True)
+(sd / "ustawienia.json").write_text('{"lang": "pl"}', encoding="utf-8")
 env2 = dict(os.environ, LS_NO_UPDATE="1", LS_NO_LICENSE="1", LS_PORT="8766")
 g = subprocess.Popen([UV, "run", "--script", str(ROOT / "selekcja.py"), str(SAMPLES)], env=env2, stdout=open(OUT / "gui.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(75)

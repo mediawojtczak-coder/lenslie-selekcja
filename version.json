@@ -1,9 +1,9 @@
 {
- "version": "0.22",
+ "version": "0.23",
  "files": {
-  "selekcja.py": "ddeabf3e2f93fcf9bef113d3d0de8ddb178400d489a8210d53b164b1ef68b3a6",
+  "selekcja.py": "da7f88780de9a13ff740c932b2a68c86f54582945a4c1e1d210fbf1fe9803b7c",
   "selekcja.html": "9ee83457c2fbe706f2f9e4505be7d57d9e8225e0fe680168473a26efc86114cb"
  },
- "notes": "Przygotowanie wersji na Windows. Na Macu bez zmian w działaniu.",
- "notes_en": "Groundwork for the Windows version. No changes in how it works on Mac."
+ "notes": "Poprawki pod Windows (polskie znaki w plikach programu). Na Macu bez zmian w działaniu.",
+ "notes_en": "Windows fixes (special characters in program files). No changes in how it works on Mac."
 }

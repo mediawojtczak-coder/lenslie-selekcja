@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.22"
+VERSION = "0.23"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,7 +54,7 @@ SETTINGS = os.path.join(SUPPORT, "ustawienia.json")
 LANG = {}
 
 def settings():
-    try: return json.load(open(SETTINGS))
+    try: return json.load(open(SETTINGS, encoding="utf-8"))
     except Exception: return {}
 
 def lang():
@@ -79,7 +79,7 @@ def lang():
 def T(pl, en): return en if lang() == "en" else pl
 
 def log(*a):
-    with open(os.path.join(SUPPORT, "log.txt"), "a") as f:
+    with open(os.path.join(SUPPORT, "log.txt"), "a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(map(str, a)) + "\n")
 
 def atomic_write(path, data):
@@ -97,7 +97,7 @@ LIC_LOCK = threading.Lock()
 LOGIN = {}
 
 def lic_load():
-    try: return json.load(open(LICFILE))
+    try: return json.load(open(LICFILE, encoding="utf-8"))
     except Exception: return {}
 
 def lic_save(d):
@@ -232,7 +232,7 @@ NEWVER = {"v": None}
 def update_notice():
     p = os.path.join(SUPPORT, "aktualizacja.json")
     if not os.path.exists(p): return None
-    try: d = json.load(open(p))
+    try: d = json.load(open(p, encoding="utf-8"))
     except Exception: d = None
     try: os.remove(p)
     except Exception: pass
@@ -350,9 +350,9 @@ def xmp_label(raw):
     p = xmp_path(raw)
     if os.path.splitext(raw)[0] not in XMPS: return ""
     try:
-        m = re.search(r'xmp:Label\s*=\s*"([^"]*)"', open(p, errors="ignore").read())
+        m = re.search(r'xmp:Label\s*=\s*"([^"]*)"', open(p, encoding="utf-8", errors="ignore").read())
         if not m:
-            m = re.search(r"<xmp:Label>([^<]*)</xmp:Label>", open(p, errors="ignore").read())
+            m = re.search(r"<xmp:Label>([^<]*)</xmp:Label>", open(p, encoding="utf-8", errors="ignore").read())
         return m.group(1) if m else ""
     except Exception: return ""
 
@@ -404,14 +404,14 @@ class Session:
         self.names = [os.path.relpath(f, self.folder) for f in files]
         st = {}
         if os.path.exists(self.state_path):
-            try: st = json.load(open(self.state_path))
+            try: st = json.load(open(self.state_path, encoding="utf-8"))
             except Exception: st = {}
         self.seen = set(st.get("seen", [])); self.pos_name = st.get("pos")
         self.offsets = st.get("offsets", {}); self.undo = st.get("undo", [])[-500:]
         self.work = float(st.get("work", 0)); self.last_act = 0; self.started = st.get("started") or time.time()
         self.meta = [None] * len(files); self.label = [None] * len(files)
         mcache = os.path.join(self.cache, "meta.json")
-        self.mcache = json.load(open(mcache)) if os.path.exists(mcache) else {}
+        self.mcache = json.load(open(mcache, encoding="utf-8")) if os.path.exists(mcache) else {}
         self.meta_done = 0; self.prev_done = 0; self.order = list(range(len(files)))
         self.pool = ThreadPoolExecutor(max(2, (os.cpu_count() or 4) - 2)); self.io = ThreadPoolExecutor(8)
         self.times = {i: 0 for i in range(len(files))}
@@ -625,7 +625,7 @@ def export(sess, dest, who, src_disk=""):
                 EXPORT["bytes"] += os.path.getsize(t)
             EXPORT["done"] += 1
         EXPORT["bad"] = bad
-        h = json.load(open(HISTORY)) if os.path.exists(HISTORY) else []
+        h = json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) else []
         disk = disk_of(dest); EXPORT["dest_disk"] = disk
         h.insert(0, {"date": time.strftime("%Y-%m-%d %H:%M"), "wesele": sess.name,
                      "kto": who, "wybrane": len(idx), "wszystkie": len(sess.files), "dysk": disk, "folder": fs(dest),
@@ -677,7 +677,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/disks": return self.send(200, disks())
         if u.path == "/api/export": return self.send(200, EXPORT)
         if u.path == "/api/history":
-            return self.send(200, json.load(open(HISTORY)) if os.path.exists(HISTORY) else [])
+            return self.send(200, json.load(open(HISTORY, encoding="utf-8")) if os.path.exists(HISTORY) else [])
         if u.path == "/api/ls":
             p = unquote(q.get("p", [""])[0]) or ("/Volumes" if os.path.isdir("/Volumes") else os.path.expanduser("~"))
             if WIN32 and re.fullmatch(r"[A-Za-z]:", p): p += "/"
@@ -831,7 +831,7 @@ def main():
         import webview
         # okno w tej samej wielkości i miejscu, w jakim zostało zamknięte (pierwszy raz: prawie cały ekran)
         geo_p = os.path.join(SUPPORT, "okno.json"); geo = {}
-        try: geo = json.load(open(geo_p))
+        try: geo = json.load(open(geo_p, encoding="utf-8"))
         except Exception: pass
         if not geo:
             try:
