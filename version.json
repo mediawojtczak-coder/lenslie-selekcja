@@ -1,9 +1,9 @@
 {
- "version": "0.20",
+ "version": "0.21",
  "files": {
-  "selekcja.py": "3b8c3ef5689105a729688960819021f3cd4b3f3a927af18593d61587b1bcde30",
+  "selekcja.py": "64a8afcf144095fb99184a47dd4d67e54c4131a9410ebda16fec98eabfd09899",
   "selekcja.html": "6ed6fa0a3d6f6000b7c53312c3c7b801240099e36a5c7dea2292a39e9e29b202"
  },
- "notes": "Kilka folderów naraz: zaznacz je Cmd+klik albo Ctrl+klik w panelu po lewej i kliknij „Otwórz razem” – wszystkie zdjęcia będą na jednej linii, po czasie. Nowe wesele zaczyna się od pierwszego zdjęcia po ułożeniu według czasu.",
- "notes_en": "Several folders at once: select them with Cmd+click or Ctrl+click in the left panel and click “Open together” – all photos on one timeline, in time order. A new session starts at the first photo after sorting by time."
+ "notes": "Program zamyka się od razu, także w trakcie wczytywania zdjęć. Miejsce, w którym skończyłaś, i wczytane dane są zapisane.",
+ "notes_en": "The program now closes immediately, even while photos are loading. Your place and loaded data are saved."
 }

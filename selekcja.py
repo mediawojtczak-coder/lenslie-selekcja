@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.20"
+VERSION = "0.21"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -805,7 +805,13 @@ def main():
             tmr["t"] = threading.Timer(1.0, save_geo); tmr["t"].daemon = True; tmr["t"].start()
         def on_resized(width, height): cur_geo.update(w=width, h=height); later()
         def on_moved(x, y): cur_geo.update(x=x, y=y); later()
-        def on_closing(): save_geo()
+        def on_closing():
+            save_geo()
+            s = SESS.get("s")   # zapis miejsca i przerwanie wczytywania – zamknięcie bez czekania
+            if s:
+                try: s.save_state()
+                except Exception: pass
+                s.stop()
         try:
             WIN["w"].events.resized += on_resized; WIN["w"].events.moved += on_moved; WIN["w"].events.closing += on_closing
         except Exception as e: log("zdarzenia okna:", repr(e))
@@ -823,6 +829,13 @@ def main():
                 NSApplication.sharedApplication().activateIgnoringOtherApps_(True)   # okno od razu aktywne – pierwsze kliknięcie działa
             except Exception as e: log("aktywacja:", repr(e))
         webview.start(on_start)
+        # okno zamknięte (też Cmd+Q): kończymy od razu, nie czekając na wczytywanie zdjęć w tle
+        s = SESS.get("s")
+        if s:
+            try: s.save_state(); s.stop()
+            except Exception: pass
+        log("koniec")
+        os._exit(0)
     except Exception as e:
         log("okno niedostępne, otwieram przeglądarkę", repr(e)); webbrowser.open(url)
         while True: time.sleep(3600)
