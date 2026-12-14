@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.25"
+VERSION = "0.26"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -111,11 +111,13 @@ def lic_load():
 def lic_save(d):
     with LIC_LOCK: atomic_write(LICFILE, json.dumps(d))
 
-def server(path, payload=None, timeout=10):
+def server(path, payload=None, timeout=10, license=None, get=False):
     """Zapytanie do serwera Lenslie Selekcja. Zwraca (kod HTTP, odpowiedź) albo (0, None) bez internetu."""
     import urllib.request, urllib.error
-    data = json.dumps(payload or {}).encode()
-    req = urllib.request.Request(SERVER + path, data=data, headers={"Content-Type": "application/json", "User-Agent": "LenslieSelekcja/" + VERSION})
+    data = None if get else json.dumps(payload or {}).encode()
+    hd = {"Content-Type": "application/json", "User-Agent": "LenslieSelekcja/" + VERSION}
+    if license: hd["X-License"] = license
+    req = urllib.request.Request(SERVER + path, data=data, headers=hd)
     try:
         r = urllib.request.urlopen(req, timeout=timeout); return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
@@ -548,8 +550,36 @@ def ai_rows(sess, F):
         rows.append([float(r[n]) for n in AI_NAMES]); idx.append(i)
     return rows, idx
 
-def ai_train(files, out=None):
-    """Regresja logistyczna (metoda Newtona z regularyzacją) na decyzjach z wielu sesji."""
+AI_BASE = os.path.join(AI_DIR, "wspolny.json")
+
+def ai_share(): return settings().get("ai_share")   # None = jeszcze nie pytaliśmy, True / False = decyzja fotografa
+
+def ai_base(fetch=True):
+    """Wspólny model (z danych fotografów, którzy się zgodzili) – pobierany z serwera najwyżej raz na 12 h."""
+    try: b = json.load(open(AI_BASE, encoding="utf-8"))
+    except Exception: b = None
+    if fetch and (not b or time.time() - b.get("_got", 0) > 12 * 3600) and not os.environ.get("LS_NO_LICENSE"):
+        lic = lic_load().get("license")
+        if lic:
+            code, r = server("/api/ai-base", license=lic, get=True, timeout=15)
+            if code == 200 and r and r.get("w"):
+                r["_got"] = time.time(); os.makedirs(AI_DIR, exist_ok=True); atomic_write(AI_BASE, json.dumps(r)); b = r
+            elif code in (404, 200) and b: b["_got"] = time.time(); atomic_write(AI_BASE, json.dumps(b))
+    if b and b.get("fv") == AI_FV and b.get("names") == AI_NAMES: return b
+    return None
+
+def ai_upload(path, key):
+    """Za zgodą: wysyła liczby i decyzje z jednej sesji (bez zdjęć, nazw plików i e-maila)."""
+    lic = lic_load().get("license")
+    if not lic or ai_share() is not True: return False
+    try: d = json.load(open(path, encoding="utf-8"))
+    except Exception: return False
+    code, r = server("/api/ai-upload", {"fv": d["fv"], "names": d["names"], "s": key, "X": d["X"][-30000:], "y": d["y"][-30000:]}, timeout=60, license=lic)
+    log("AI wysłane", code, len(d["y"])); return code == 200
+
+def ai_train(files, out=None, prior=None):
+    """Regresja logistyczna (metoda Newtona z regularyzacją) na decyzjach z wielu sesji.
+    Ze wspólnym modelem: start od niego i dopasowanie do własnych decyzji (im więcej własnych, tym bardziej „Twój”)."""
     np, _ = ai_libs()
     X, y = [], []
     for p in files:
@@ -558,18 +588,22 @@ def ai_train(files, out=None):
         if d.get("fv") != AI_FV or d.get("names") != AI_NAMES: continue
         X += d["X"]; y += d["y"]
     n, pos = len(y), int(sum(y))
-    if n < 300 or pos < 30 or n - pos < 30: return None
+    need = (100, 10) if prior else (300, 30)
+    if n < need[0] or pos < need[1] or n - pos < need[1]: return None
     X = np.array(X, dtype=np.float64); y = np.array(y, dtype=np.float64)
-    mu = X.mean(0); sd = X.std(0); sd[sd < 1e-6] = 1.0
-    Z = np.hstack([(X - mu) / sd, np.ones((n, 1))]); w = np.zeros(Z.shape[1]); lam = 1.0 + n * 1e-4
+    if prior:
+        mu = np.array(prior["mu"]); sd = np.array(prior["sd"]); w0 = np.array(prior["w"] + [prior["b"]]); lam = 30.0
+    else:
+        mu = X.mean(0); sd = X.std(0); sd[sd < 1e-6] = 1.0; w0 = np.zeros(X.shape[1] + 1); lam = 1.0 + n * 1e-4
+    Z = np.hstack([(X - mu) / sd, np.ones((n, 1))]); w = w0.copy()
     R = lam * np.eye(Z.shape[1]); R[-1, -1] = 0
     for _ in range(30):
         p = 1 / (1 + np.exp(-np.clip(Z @ w, -30, 30))); Wd = p * (1 - p) + 1e-9
-        step = np.linalg.solve((Z * Wd[:, None]).T @ Z + R, Z.T @ (y - p) - R @ w)
+        step = np.linalg.solve((Z * Wd[:, None]).T @ Z + R, Z.T @ (y - p) - R @ (w - w0))
         w += step
         if np.abs(step).max() < 1e-6: break
     m = {"fv": AI_FV, "names": AI_NAMES, "mu": mu.tolist(), "sd": sd.tolist(), "w": w[:-1].tolist(), "b": float(w[-1]),
-         "n": n, "pos": pos, "ratio": pos / n, "sessions": len(files), "t": time.time()}
+         "n": n, "pos": pos, "ratio": pos / n, "sessions": len(files), "t": time.time(), "base_users": (prior or {}).get("users", 0)}
     if out: os.makedirs(AI_DIR, exist_ok=True); atomic_write(out, json.dumps(m))
     return m
 
@@ -750,6 +784,9 @@ class Session:
         np, cv2 = ai_libs()
         if np is None: return
         self.ai_model = ai_load_model()
+        if not self.ai_model:
+            try: self.ai_model = ai_base()
+            except Exception as e: log("AI wspólny", repr(e))
         while not self.stopped and self.meta_done < len(self.files): time.sleep(0.5)
         if self.stopped: return
         if self.ai_feat: self.ai_predict()
@@ -827,15 +864,18 @@ class Session:
             atomic_write(self.ai_file, json.dumps({"fv": AI_FV, "names": AI_NAMES, "t": time.time(), "X": X, "y": y}))
             return True
 
-    def ai_learn(self):
+    def ai_learn(self, force=False):
         if self.ai_busy: return
         self.ai_busy = True
         try:
-            self.ai_save_samples()
+            saved = self.ai_save_samples()
             files = ai_sample_files()
-            self.ai_model = ai_train(files, AI_MODEL) or ai_load_model()
+            base = ai_base()
+            self.ai_model = ai_train(files, AI_MODEL, prior=base) or base or ai_load_model()
             others = [f for f in files if os.path.basename(f) != os.path.basename(self.ai_file)]
-            self.ai_prev = ai_train(others) if others else None
+            self.ai_prev = (ai_train(others, prior=base) if others else None) or base
+            if saved and ai_share() is True and (force or time.time() - getattr(self, "ai_sent", 0) > 1200):
+                if ai_upload(self.ai_file, self.key): self.ai_sent = time.time()
             self.ai_predict()
             log("AI nauka", (self.ai_model or {}).get("n", 0), "decyzji,", len(files), "sesji,", self.ai_stats)
         except Exception as e: log("AI nauka błąd", repr(e))
@@ -843,8 +883,11 @@ class Session:
 
     def ai_info(self):
         m = self.ai_model or {}
-        return {"on": ai_on(), "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0),
-                "sessions": m.get("sessions", 0), "ratio": round(100 * m["ratio"]) if m.get("ratio") else None, **self.ai_stats}
+        own = m.get("sessions") is not None and "users" not in m
+        return {"on": ai_on(), "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
+                "sessions": m.get("sessions", 0) if own else 0, "ratio": round(100 * m["ratio"]) if m.get("ratio") else None,
+                "share": ai_share(), "base_users": m.get("users") or m.get("base_users") or 0,
+                "ask": ai_share() is None and bool(ai_sample_files()), **self.ai_stats}
 
     def pos_index(self):
         if self.pos_name in self.names: return self.names.index(self.pos_name)
@@ -982,7 +1025,7 @@ def export(sess, dest, who, src_disk=""):
                      "zrodlo": fs(sess.folder), "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
         atomic_write(HISTORY, json.dumps(h, ensure_ascii=False, indent=1))
         log("eksport", dest, len(idx), "zdjęć, błędów", len(bad))
-        if ai_on() and len(sess.ai_feat) >= len(sess.files): threading.Thread(target=sess.ai_learn, daemon=True).start()
+        if ai_on() and len(sess.ai_feat) >= len(sess.files): threading.Thread(target=sess.ai_learn, kwargs={"force": True}, daemon=True).start()
     except Exception as e:
         EXPORT["error"] = str(e); log("eksport BŁĄD", repr(e))
     EXPORT["running"] = False
@@ -1102,12 +1145,16 @@ class H(BaseHTTPRequestHandler):
             st = settings(); st["ai"] = bool(b.get("on")); atomic_write(SETTINGS, json.dumps(st))
             if st["ai"] and s and not s.stopped: threading.Thread(target=s._ai_loop, daemon=True).start()
             return self.send(200, {"ok": True, "on": st["ai"]})
+        if u.path == "/api/ai/share":
+            st = settings(); st["ai_share"] = bool(b.get("on")); atomic_write(SETTINGS, json.dumps(st))
+            if st["ai_share"] and s: threading.Thread(target=s.ai_learn, kwargs={"force": True}, daemon=True).start()
+            return self.send(200, {"ok": True, "share": st["ai_share"]})
         if u.path == "/api/ai/reset":
             for f in ai_sample_files() + [AI_MODEL]:
                 try: os.remove(f)
                 except Exception: pass
             if s:
-                s.ai_model = None; s.ai_prev = None; s.ai_dirty = 0
+                s.ai_model = ai_base(fetch=False); s.ai_prev = s.ai_model; s.ai_dirty = 0
                 threading.Thread(target=s.ai_predict, daemon=True).start()
             return self.send(200, {"ok": True})
         if u.path == "/api/pick_folder":

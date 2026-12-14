@@ -1,9 +1,9 @@
 {
- "version": "0.25",
+ "version": "0.26",
  "files": {
-  "selekcja.py": "c04aff6dc37d0f3d8bdaf075d590e1e011210df6ed796de661b5ef3aa3ff1bf5",
-  "selekcja.html": "7076df1d6b0e7145551764732f7630f0c515c3698de68ec5ea2096356a2456e4"
+  "selekcja.py": "3250de51f6c8079700c7929d76d1e5fdc2d9c1ea8d6f83777a331c696f4b621a",
+  "selekcja.html": "1b83135c49944ddac2255656804ad62ee2df6806bed8bab6dc49a878cac93370"
  },
- "notes": "Nowość: podpowiedzi AI. Program ocenia każde zdjęcie (ostrość, ekspozycja, twarze, otwarte oczy, najlepsze ujęcie w serii) i pokazuje „Wybór AI” i „Odrzucone AI”. Uczy się na Twoich wyborach – wszystko zostaje na tym komputerze. Jednym kliknięciem możesz zaznaczyć wybór AI (cofasz ⌘Z / Ctrl+Z). Pierwsze uruchomienie po aktualizacji trwa chwilę dłużej (pobieranie modułu AI).",
- "notes_en": "New: AI suggestions. The app rates every photo (sharpness, exposure, faces, open eyes, best shot in a series) and shows “AI picks” and “AI rejects”. It learns from your picks – everything stays on this computer. Pick all AI choices with one click (undo with ⌘Z / Ctrl+Z). The first start after the update takes a little longer (downloading the AI module)."
+ "notes": "Wspólne AI: jeśli się zgodzisz, pomagasz ulepszać podpowiedzi dla wszystkich fotografów – program wysyła same liczby opisujące zdjęcia i decyzje (bez zdjęć, nazw plików i e-maila). Program korzysta też ze wspólnego modelu, więc dobre podpowiedzi są od pierwszego wesela. Zgodę zmienisz w ustawieniach.",
+ "notes_en": "Shared AI: if you agree, you help improve suggestions for all photographers – the app sends only numbers describing photos and your decisions (no photos, file names or email). The app also uses the shared model, so suggestions are good from the very first wedding. Change your choice in settings."
 }
