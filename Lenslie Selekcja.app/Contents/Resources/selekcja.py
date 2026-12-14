@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.17"
+VERSION = "0.18"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -711,6 +711,13 @@ class H(BaseHTTPRequestHandler):
                 if update_check() or UPD_TARGET["dir"]: pass
                 restart()
             threading.Thread(target=go, daemon=True).start(); return
+        if u.path == "/api/lightroom":
+            # otwiera Lightroom Classic z folderem – Lightroom pokazuje okno importu z tym folderem jako źródłem
+            p = b.get("path", "")
+            if sys.platform != "darwin" or not os.path.isdir(p): return self.send(200, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
+            for app in ("Adobe Lightroom Classic", "Lightroom Classic", "Adobe Lightroom Classic CC"):
+                if subprocess.run(["open", "-a", app, p], capture_output=True).returncode == 0: return self.send(200, {"ok": True})
+            return self.send(200, {"error": T("Nie znalazłem Lightroom Classic na tym Macu.", "Lightroom Classic was not found on this Mac.")})
         if u.path == "/api/reveal":
             p = b.get("path", "")
             if sys.platform == "darwin" and os.path.exists(p): subprocess.Popen(["open", p])
