@@ -58,8 +58,8 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
 #toast{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);z-index:20;display:none}
 </style></head><body>
 <div id="start"><div class="box" style="min-width:520px">
- <h2>Lenslie Selekcja</h2><p>Otwórz folder z całym weselem (wszystkie RAW-y z kart). Oryginalne pliki nie są zmieniane.</p>
- <div style="display:flex;gap:8px;margin-bottom:10px"><button class="pri" id="pick">Wybierz folder…</button><span style="flex:1"></span><span id="ver" style="color:var(--mu);align-self:center"></span></div>
+ <h2>Lenslie Selekcja</h2><p data-en="Open the folder with the whole wedding (all RAW files from your cards). Original files are never changed.">Otwórz folder z całym weselem (wszystkie RAW-y z kart). Oryginalne pliki nie są zmieniane.</p>
+ <div style="display:flex;gap:8px;margin-bottom:10px"><button class="pri" id="pick" data-en="Choose folder…">Wybierz folder…</button><span style="flex:1"></span><span id="ver" style="color:var(--mu);align-self:center"></span></div>
  <div id="browser"></div>
 </div></div>
 
@@ -68,11 +68,11 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
   <svg width="38" height="38" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#2a2a2e" stroke-width="4"/><circle id="ringp" cx="18" cy="18" r="15" fill="none" stroke="#5DCAA5" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 18 18)"/></svg>
   <div id="title"><b id="wname">–</b><span id="wsub">–</span></div><span id="ver2" style="color:#55555b;font-size:11px"></span>
   <div class="tiles">
-   <div class="tile off" title="Propozycje AI – w przygotowaniu"><div class="n">–</div><div class="l"><span class="dot" style="background:var(--bl)"></span>Wybór AI</div></div>
-   <div class="tile" id="tG"><div class="n" id="nG">0</div><div class="l"><span class="dot" style="background:var(--gr)"></span>Wybrane</div></div>
-   <div class="tile off" title="Odrzuty AI – w przygotowaniu"><div class="n">–</div><div class="l"><span class="dot" style="background:var(--rd)"></span>Odrzucone AI</div></div>
+   <div class="tile off" title="Propozycje AI – w przygotowaniu" data-en-title="AI suggestions – coming soon"><div class="n">–</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--bl)&quot;&gt;&lt;/span&gt;AI picks"><span class="dot" style="background:var(--bl)"></span>Wybór AI</div></div>
+   <div class="tile" id="tG"><div class="n" id="nG">0</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--gr)&quot;&gt;&lt;/span&gt;Picked"><span class="dot" style="background:var(--gr)"></span>Wybrane</div></div>
+   <div class="tile off" title="Odrzuty AI – w przygotowaniu" data-en-title="AI rejects – coming soon"><div class="n">–</div><div class="l" data-en="&lt;span class=&quot;dot&quot; style=&quot;background:var(--rd)&quot;&gt;&lt;/span&gt;AI rejected"><span class="dot" style="background:var(--rd)"></span>Odrzucone AI</div></div>
   </div>
-  <button id="bTime">Czas aparatów</button><button id="bHist">Historia</button><button id="bKeys" title="Skróty klawiszowe" style="width:34px;padding:7px 0">?</button><button class="pri" id="bDone">Gotowe</button>
+  <button id="bTime" data-en="Camera time">Czas aparatów</button><button id="bHist" data-en="History">Historia</button><button id="bKeys" title="Skróty klawiszowe" data-en-title="Keyboard shortcuts" style="width:34px;padding:7px 0">?</button><button class="pri" id="bDone">Gotowe</button>
  </div>
  <div id="stage"><img id="big" alt="" style="cursor:zoom-in"><div id="zoom" class="zoom"><img id="zimg" alt=""></div><div id="ring"></div>
   <div id="cmp"><div class="pane" id="pA"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div><div class="pane" id="pB"><img alt=""><div class="zoom"><img alt=""></div><div class="pr"></div><span class="cap pc"></span></div></div>
@@ -84,66 +84,68 @@ table{border-collapse:collapse;width:100%}td,th{padding:7px 8px;text-align:left;
  <div id="map"><canvas id="mapc"></canvas></div>
 </div>
 
-<div id="series"><div style="display:flex;align-items:center;gap:10px"><b id="sTitle" style="font-size:15px;flex:1"></b><span class="cap">najedź = podgląd · klik lub <span class="kb">1</span>–<span class="kb">9</span> = biorę/zdejmij · <span class="kb">↓</span> następna seria · <span class="kb">Esc</span> zamknij</span></div>
+<div id="series"><div style="display:flex;align-items:center;gap:10px"><b id="sTitle" style="font-size:15px;flex:1"></b><span class="cap" data-en="hover = preview · click or &lt;span class=&quot;kb&quot;&gt;1&lt;/span&gt;–&lt;span class=&quot;kb&quot;&gt;9&lt;/span&gt; = pick/unpick · &lt;span class=&quot;kb&quot;&gt;↓&lt;/span&gt; next series · &lt;span class=&quot;kb&quot;&gt;Esc&lt;/span&gt; close">najedź = podgląd · klik lub <span class="kb">1</span>–<span class="kb">9</span> = biorę/zdejmij · <span class="kb">↓</span> następna seria · <span class="kb">Esc</span> zamknij</span></div>
  <div id="sbig"><img id="simg" alt=""><div id="sring" style="position:absolute;inset:0;border-radius:14px;pointer-events:none"></div></div>
  <div id="sgrid"></div></div>
 
 <div class="modal" id="m"><div class="box" id="mb"></div></div>
 <div id="toast" class="cap"></div>
-<div id="newv" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;display:none" class="cap"><span id="newvt"></span><button class="pri" id="newvb" style="padding:4px 12px">Uruchom ponownie</button></div>
+<div id="newv" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;display:none" class="cap"><span id="newvt"></span><button class="pri" id="newvb" style="padding:4px 12px" data-en="Restart">Uruchom ponownie</button></div>
 
 <script>
-const $=s=>document.querySelector(s);let soff=0,wacc=0,S=null,P=[],cur=0,filt=false,byI={},seenQ=new Set(),seenT=null,serOpen=null,serHov=0;
+const $=s=>document.querySelector(s);let EN=false,LOC='pl-PL';const L=(pl,en)=>EN?en:pl;
+function applyLang(){EN=S&&S.lang==='en';LOC=EN?'en-GB':'pl-PL';document.documentElement.lang=EN?'en':'pl';document.querySelectorAll('[data-en]').forEach(e=>{if(e.dataset.pl==null)e.dataset.pl=e.innerHTML;e.innerHTML=EN?e.dataset.en:e.dataset.pl;});document.querySelectorAll('[data-en-title]').forEach(e=>{if(e.dataset.plTitle==null)e.dataset.plTitle=e.title;e.title=EN?e.dataset.enTitle:e.dataset.plTitle;});}
+let soff=0,wacc=0,S=null,P=[],cur=0,filt=false,byI={},seenQ=new Set(),seenT=null,serOpen=null,serHov=0;
 const api=(p,b)=>fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}).then(r=>r.json());
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='inline-flex';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200);}
-function fmtT(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
-function gb(b){return (b/1e9).toFixed(b>1e11?0:1).replace('.',',')+' GB';}
+function fmtT(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function gb(b){return (b/1e9).toFixed(b>1e11?0:1).replace('.',EN?'.':',')+' GB';}
 // ---------- start ----------
 async function browse(p){const r=await api('/api/ls?p='+encodeURIComponent(p||''));const b=$('#browser');
- b.innerHTML=`<div style="color:var(--mu);margin:6px 0">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← Powrót</div>`:'')+
+ b.innerHTML=`<div style="color:var(--mu);margin:6px 0">${r.p}</div>`+(r.p!=='/'?`<div class="row" data-p="${r.parent}">← ${L('Powrót','Back')}</div>`:'')+
  r.dirs.map(d=>`<div class="row" data-p="${(r.p.replace(/\/$/,'')+'/'+d)}">📁 ${d}</div>`).join('')+
- (r.raw?`<div class="btns"><button class="pri" id="openHere">Otwórz ten folder (${r.raw} RAW-ów)</button></div>`:'');
+ (r.raw?`<div class="btns"><button class="pri" id="openHere">${L(`Otwórz ten folder (${r.raw} RAW-ów)`,`Open this folder (${r.raw} RAW files)`)}</button></div>`:'');
  b.querySelectorAll('.row').forEach(e=>e.onclick=()=>browse(e.dataset.p));
  if(r.raw)$('#openHere').onclick=()=>openFolder(r.p);}
 async function openFolder(f){const r=await api('/api/open',{folder:f});if(r.error){toast(r.error);return;}$('#start').style.display='none';await load(true);}
 $('#pick').onclick=async()=>{const r=await api('/api/pick_folder',{});if(r.folder)openFolder(r.folder);else browse('');};
-async function load(first){S=await api('/api/state');
- if(S.updated){setTimeout(()=>modal(`<h2>Zaktualizowano do wersji ${S.updated.na}</h2><p>${(S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.</p><div class="btns"><button class="pri" data-close="1">OK</button></div>`),300);}
- $('#ver').textContent='wersja '+(S.version||'');if(!S.photos){$('#start').style.display='flex';$('#ver').textContent='wersja '+(S.version||'');browse('');return;}
+async function load(first){S=await api('/api/state');applyLang();
+ if(S.updated){setTimeout(()=>modal(`<h2>${L('Zaktualizowano do wersji','Updated to version')} ${S.updated.na}</h2><p>${((EN?S.updated.co_en:'')||S.updated.co||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</p><p>${L('Twoje oznaczenia, historia i miejsce, w którym skończyłaś, zostały bez zmian.','Your picks, history and the place where you stopped are unchanged.')}</p><div class="btns"><button class="pri" data-close="1">OK</button></div>`),300);}
+ $('#ver').textContent=L('wersja ','version ')+(S.version||'');if(!S.photos){$('#start').style.display='flex';browse('');return;}
  $('#start').style.display='none';P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);
  if(first){const k=P.findIndex(p=>p.n===(S.pos||'').split('/').pop());
-  if(k>0){cur=k;modal(`<h2>Wrócić w to samo miejsce?</h2><p>Ostatnio skończyłaś na zdjęciu ${k+1} z ${P.length}. Wszystkie oznaczenia są zapisane.</p><div class="btns"><button id="rS">Od początku</button><button class="pri" id="rY">Wróć do ${k+1}</button></div>`);
+  if(k>0){cur=k;modal(`<h2>${L('Wrócić w to samo miejsce?','Continue where you left off?')}</h2><p>${L(`Ostatnio skończyłaś na zdjęciu ${k+1} z ${P.length}. Wszystkie oznaczenia są zapisane.`,`Last time you stopped at photo ${k+1} of ${P.length}. All picks are saved.`)}</p><div class="btns"><button id="rS">${L('Od początku','From the start')}</button><button class="pri" id="rY">${L('Wróć do','Go to')} ${k+1}</button></div>`);
    $('#rY').onclick=()=>{closeM();show();};$('#rS').onclick=()=>{cur=0;closeM();show();};}else cur=0;}
  wasReady=S.ready;show();poll();}
 let wasReady=null;
-async function verPoll(){try{const s=await api('/api/state');if(s.newver){$('#newvt').textContent='Jest nowa wersja '+s.newver;$('#newv').style.display='inline-flex';}}catch(e){}setTimeout(verPoll,600000);}
+async function verPoll(){try{const s=await api('/api/state');if(s.newver){$('#newvt').textContent=L('Jest nowa wersja ','New version available: ')+s.newver;$('#newv').style.display='inline-flex';}}catch(e){}setTimeout(verPoll,600000);}
 setTimeout(verPoll,60000);
-document.addEventListener('click',e=>{if(e.target&&e.target.id==='newvb'){api('/api/restart',{});$('#newvt').textContent='Uruchamiam nową wersję…';}});
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='newvb'){api('/api/restart',{});$('#newvt').textContent=L('Uruchamiam nową wersję…','Starting the new version…');}});
 async function poll(){const r=await api('/api/progress');const a=[];
- if(!r.ready)a.push(`Układam według czasu ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`Podglądy ${r.previews} / ${r.total}`);
+ if(!r.ready)a.push(`${L('Układam według czasu','Sorting by time')} ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`${L('Podglądy','Previews')} ${r.previews} / ${r.total}`);
  $('#cPrev').textContent=a.join(' · ');$('#cPrev').style.display=a.length?'':'none';
- if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast('Zdjęcia ułożone według czasu');}
+ if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));}
  wasReady=r.ready;if(!r.ready||r.previews<r.total)setTimeout(poll,1500);}
 // ---------- widok ----------
 function vis(){return filt?P.map((p,k)=>k).filter(k=>P[k].pick):P.map((p,k)=>k);}
 function show(){if(!P.length)return;soff=0;const p=P[cur];
  $('#big').src='/img/big/'+p.i;
  const col=p.pick?'var(--gr)':'transparent';$('#ring').style.boxShadow=`inset 0 0 0 3px ${col}`;
- $('#cStat').innerHTML=p.pick?'<span class="dot" style="background:var(--gr)"></span>Wybrane':'<span class="dot" style="background:var(--mu)"></span>Bez wyboru';
+ $('#cStat').innerHTML=p.pick?'<span class="dot" style="background:var(--gr)"></span>'+L('Wybrane','Picked'):'<span class="dot" style="background:var(--mu)"></span>'+L('Bez wyboru','Not picked');
  $('#cInfo').innerHTML=`<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span>${cur+1} / ${P.length} · ${p.n} · ${p.cam.split(' · ')[0]} · ${fmtT(p.t)}</span>${p.ex?`<span style="font-size:11px;color:#b5b5ba">${p.ex}</span>`:''}</span>`;
- const sk=p.s;if(sk>=0){const mem=P.filter(x=>x.s===sk);$('#cSer').style.display='';$('#cSer').innerHTML=`Seria · ${mem.length} ujęć <span class="kb">S</span>`;}else $('#cSer').style.display='none';
+ const sk=p.s;if(sk>=0){const mem=P.filter(x=>x.s===sk);$('#cSer').style.display='';$('#cSer').innerHTML=`${L('Seria','Series')} · ${mem.length} ${L('ujęć','shots')} <span class="kb">S</span>`;}else $('#cSer').style.display='none';
  for(let d=1;d<=6;d++){const q=P[cur+d];if(q){const im=new Image();im.src='/img/big/'+q.i;}}
  if(zoomOn&&!cmpOn)zoomLoad();
  clearTimeout(seenT);seenT=setTimeout(()=>markSeen([p.i],p.i),150);
  header();strip();mapDraw();}
 function header(){$('#ver2').textContent='v'+(S.version||'');const n=P.filter(p=>p.pick).length,s=P.filter(p=>p.seen).length;$('#nG').textContent=n;$('#wname').textContent=S.name;
- $('#wsub').textContent=`Obejrzane ${s.toLocaleString('pl-PL')} z ${P.length.toLocaleString('pl-PL')}`+(S.series?` · ${S.series} serii`:'');
+ $('#wsub').textContent=`${L('Obejrzane','Viewed')} ${s.toLocaleString(LOC)} ${L('z','of')} ${P.length.toLocaleString(LOC)}`+(S.series?` · ${S.series} ${L('serii','series')}`:'');
  $('#ringp').setAttribute('stroke-dashoffset',(94.25*(1-s/P.length)).toFixed(1));$('#tG').classList.toggle('on',filt);
- $('#bDone').textContent=filt?`Eksportuj ${n} zielonych`:'Gotowe';}
+ $('#bDone').textContent=filt?L(`Eksportuj ${n} zielonych`,`Export ${n} picked`):L('Gotowe','Done');}
 function strip(){const el=$('#strip'),W=el.clientWidth,tw=114,g=6,n=Math.ceil(W/(tw+g))+2,c=Math.floor(n/2);let h='';
  const v=vis();let ci=v.indexOf(cur);if(ci<0)ci=0;soff=Math.max(-ci,Math.min(v.length-1-ci,soff));ci+=soff;
  for(let k=-c;k<=c;k++){const vi=ci+k;if(vi<0||vi>=v.length)continue;const p=P[v[vi]];const x=W/2-tw/2+k*(tw+g);
-  h+=`<div class="th${v[vi]===cur?' cur':''}" data-k="${v[vi]}" style="left:${x}px;width:${tw}px"><img loading="lazy" src="/img/th/${p.i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${p.pick?'var(--gr)':'transparent'}"></div>${p.seen?'':'<span class="sn" style="background:var(--am)" title="nieobejrzane"></span>'}</div>`;}
+  h+=`<div class="th${v[vi]===cur?' cur':''}" data-k="${v[vi]}" style="left:${x}px;width:${tw}px"><img loading="lazy" src="/img/th/${p.i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${p.pick?'var(--gr)':'transparent'}"></div>${p.seen?'':`<span class="sn" style="background:var(--am)" title="${L('nieobejrzane','not viewed')}"></span>`}</div>`;}
  el.innerHTML=h;el.querySelectorAll('.th').forEach(e=>e.onclick=()=>{cur=+e.dataset.k;show();});}
 function mapDraw(){const c=$('#mapc'),W=c.clientWidth,H=c.clientHeight;c.width=W*2;c.height=H*2;const x=c.getContext('2d');x.scale(2,2);
  x.fillStyle='#232327';x.fillRect(0,0,W,H);const n=P.length;
@@ -155,35 +157,39 @@ $('#map').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();cur=Math.m
 function markSeen(ids,pos){ids.forEach(i=>{seenQ.add(i);P[byI[i]].seen=true;});api('/api/seen',{idx:[...seenQ],pos});seenQ.clear();header();}
 function move(d){const v=vis();let k=v.indexOf(cur);if(k<0){k=v.findIndex(x=>x>cur);if(k<0)k=v.length-1;}else k=Math.max(0,Math.min(v.length-1,k+d));if(v.length){cur=v[k];show();}}
 async function setPick(k,pick){const p=P[k];if(p.pick===pick)return;p.pick=pick;api('/api/mark',{i:p.i,pick});if(serOpen)serDraw();else if(cmpOn){header();cmpDraw();}else show();}
-async function undo(){const r=await api('/api/undo',{});if(r.i==null){toast('Nie ma czego cofnąć');return;}const k=byI[r.i];P[k].pick=r.pick;cur=k;toast('Cofnięto');if(serOpen)serDraw();else show();}
+async function undo(){const r=await api('/api/undo',{});if(r.i==null){toast(L('Nie ma czego cofnąć','Nothing to undo'));return;}const k=byI[r.i];P[k].pick=r.pick;cur=k;toast(L('Cofnięto','Undone'));if(serOpen)serDraw();else show();}
 $('#tG').onclick=()=>{filt=!filt;if(filt&&!P[cur].pick)move(0);else show();};
 $('#cSer').onclick=()=>openSeries();
 // ---------- seria ----------
-function openSeries(){const sk=P[cur].s;if(sk<0){toast('To zdjęcie nie jest w serii');return;}serOpen=P.map((p,k)=>k).filter(k=>P[k].s===sk);serHov=serOpen.indexOf(cur);if(serHov<0)serHov=0;$('#series').style.display='grid';
+function openSeries(){const sk=P[cur].s;if(sk<0){toast(L('To zdjęcie nie jest w serii','This photo is not part of a series'));return;}serOpen=P.map((p,k)=>k).filter(k=>P[k].s===sk);serHov=serOpen.indexOf(cur);if(serHov<0)serHov=0;$('#series').style.display='grid';
  markSeen(serOpen.map(k=>P[k].i),P[cur].i);serDraw();}
 function closeSeries(){serOpen=null;$('#series').style.display='none';show();}
 function serDraw(){const m=serOpen,cols=Math.min(m.length,m.length<=6?m.length:Math.ceil(m.length/2));$('#sgrid').style.gridTemplateColumns=`repeat(${Math.min(cols,10)},minmax(0,1fr))`;
- $('#sTitle').textContent=`Seria · ${m.length} ujęć · wybrane ${m.filter(k=>P[k].pick).length}`;
+ $('#sTitle').textContent=`${L('Seria','Series')} · ${m.length} ${L('ujęć','shots')} · ${L('wybrane','picked')} ${m.filter(k=>P[k].pick).length}`;
  $('#sgrid').innerHTML=m.map((k,j)=>`<div class="t${j===serHov?' h':''}" data-j="${j}"><img src="/img/th/${P[k].i}"><div class="r" style="box-shadow:inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}"></div><span class="k">${j<9?j+1:''}</span></div>`).join('');
  $('#sgrid').querySelectorAll('.t').forEach(e=>{const j=+e.dataset.j;e.onmouseenter=()=>{serHov=j;serBig();$('#sgrid').querySelectorAll('.t').forEach(x=>x.classList.toggle('h',+x.dataset.j===j));};e.onclick=()=>{serHov=j;setPick(m[j],!P[m[j]].pick);};});
  serBig();}
 function serBig(){const k=serOpen[serHov];cur=k;$('#simg').src='/img/big/'+P[k].i;$('#sring').style.boxShadow=`inset 0 0 0 3px ${P[k].pick?'var(--gr)':'transparent'}`;}
-function nextSeries(d){const sk=P[cur].s;const ids=[...new Set(P.map(p=>p.s).filter(s=>s>=0))];const j=ids.indexOf(sk)+d;if(j<0||j>=ids.length){toast('To ostatnia seria');return;}cur=P.findIndex(p=>p.s===ids[j]);openSeries();}
+function nextSeries(d){const sk=P[cur].s;const ids=[...new Set(P.map(p=>p.s).filter(s=>s>=0))];const j=ids.indexOf(sk)+d;if(j<0||j>=ids.length){toast(L('To ostatnia seria','This is the last series'));return;}cur=P.findIndex(p=>p.s===ids[j]);openSeries();}
 // ---------- okna ----------
 function modal(h){$('#mb').innerHTML=h;$('#m').style.display='flex';const b=$('#mb .btns button.pri');if(b)setTimeout(()=>b.focus(),30);}function closeM(){$('#m').style.display='none';}
 $('#m').addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-close]')){closeM();return;}if(e.target.id==='m'&&!window._lockM)closeM();});
 $('#bHist').onclick=async()=>{const h=await api('/api/history');
- modal(`<h2>Historia selekcji</h2><p>Kliknij wiersz, żeby otworzyć folder w Finderze (dysk musi być podłączony).</p>`+(h.length?`<table><tr><th>Data</th><th>Wesele</th><th>Kto</th><th>Wybrane</th><th>Wybrane na dysku</th><th>Folder</th><th>Całość na dysku</th><th>Czas pracy</th></tr>`+
- h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} z ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${r.dysk_zrodla||'–'}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td></tr>`).join('')+'</table>':'<p>Jeszcze nic nie wyeksportowano.</p>')+`<div class="btns"><button data-close="1">Zamknij</button></div>`);
+ modal(`<h2>${L('Historia selekcji','Culling history')}</h2><p>${L('Kliknij wiersz, żeby otworzyć folder w Finderze (dysk musi być podłączony).','Click a row to open the folder in Finder (the drive must be connected).')}</p>`+(h.length?`<table><tr><th>${L('Data','Date')}</th><th>${L('Wesele','Session')}</th><th>${L('Kto','Who')}</th><th>${L('Wybrane','Picked')}</th><th>${L('Wybrane na dysku','Picks on drive')}</th><th>Folder</th><th>${L('Całość na dysku','All photos on drive')}</th><th>${L('Czas pracy','Work time')}</th></tr>`+
+ h.map(r=>`<tr class="hr" data-p="${r.folder}" style="cursor:pointer"><td>${r.date}</td><td>${r.wesele}</td><td>${r.kto}</td><td>${r.wybrane} ${L('z','of')} ${r.wszystkie}</td><td>${r.dysk}</td><td>${r.folder.split('/').pop()}</td><td>${r.dysk_zrodla||'–'}</td><td>${Math.floor(r.czas/3600)} h ${Math.round(r.czas%3600/60)} min</td></tr>`).join('')+'</table>':`<p>${L('Jeszcze nic nie wyeksportowano.','Nothing exported yet.')}</p>`)+`<div class="btns"><button data-close="1">${L('Zamknij','Close')}</button></div>`);
  document.querySelectorAll('.hr').forEach(e=>e.onclick=()=>api('/api/reveal',{path:e.dataset.p}));};
-function keysDlg(){modal(`<h2>Skróty klawiszowe</h2><table>
-<tr><td><span class="kb">←</span> <span class="kb">→</span></td><td>poprzednie / następne zdjęcie</td></tr>
-<tr><td><span class="kb">1</span></td><td>biorę (zielone)</td></tr><tr><td><span class="kb">0</span></td><td>zdejmij wybór</td></tr>
-<tr><td><span class="kb">S</span></td><td>cała seria na jednym ekranie (w serii: <span class="kb">1</span>–<span class="kb">9</span> wybór, <span class="kb">↓</span> następna seria, <span class="kb">Esc</span> zamknij)</td></tr>
-<tr><td><span class="kb">Z</span> / klik</td><td>lupa 100% (ruch myszy przesuwa, <span class="kb">Z</span> albo klik – wyjście)</td></tr>
-<tr><td><span class="kb">C</span></td><td>porównanie dwóch zdjęć (<span class="kb">←</span> <span class="kb">→</span> zmienia aktywne, <span class="kb">Tab</span> przełącza A/B, <span class="kb">1</span>/<span class="kb">0</span> wybór, <span class="kb">Esc</span> wyjście)</td></tr>
-<tr><td><span class="kb">⌘Z</span></td><td>cofnij</td></tr><tr><td><span class="kb">Home</span> <span class="kb">End</span></td><td>pierwsze / ostatnie zdjęcie</td></tr>
-<tr><td>kółko myszy</td><td>przewijanie paska miniatur</td></tr><tr><td><span class="kb">?</span></td><td>to okienko</td></tr></table><div class="btns"><button class="pri" data-close="1">OK</button></div>`);}
+function keysDlg(){const K=x=>`<span class="kb">${x}</span>`;const rows=[
+[K('←')+' '+K('→'),L('poprzednie / następne zdjęcie','previous / next photo')],
+[K('1'),L('biorę (zielone)','pick (green)')],[K('0'),L('zdejmij wybór','unpick')],
+[K('S'),L(`cała seria na jednym ekranie (w serii: ${K('1')}–${K('9')} wybór, ${K('↓')} następna seria, ${K('Esc')} zamknij)`,`whole series on one screen (in a series: ${K('1')}–${K('9')} pick, ${K('↓')} next series, ${K('Esc')} close)`)],
+[K('Z')+L(' / klik',' / click'),L(`lupa 100% (ruch myszy przesuwa, ${K('Z')} albo klik – wyjście)`,`100% loupe (move the mouse to pan, ${K('Z')} or click to exit)`)],
+[K('C'),L(`porównanie dwóch zdjęć (${K('←')} ${K('→')} zmienia aktywne, ${K('Tab')} przełącza A/B, ${K('1')}/${K('0')} wybór, ${K('Esc')} wyjście)`,`compare two photos (${K('←')} ${K('→')} changes the active one, ${K('Tab')} switches A/B, ${K('1')}/${K('0')} pick, ${K('Esc')} exit)`)],
+[K('⌘Z'),L('cofnij','undo')],[K('Home')+' '+K('End'),L('pierwsze / ostatnie zdjęcie','first / last photo')],
+[L('kółko myszy','mouse wheel'),L('przewijanie paska miniatur','scroll the thumbnail strip')],[K('?'),L('to okienko','this window')]];
+ modal(`<h2>${L('Skróty klawiszowe','Keyboard shortcuts')}</h2><table>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
+<div style="margin-top:14px;display:flex;align-items:center;gap:8px"><span style="color:var(--mu);flex:1">Język / Language</span><button id="lgPL" ${EN?'':'class="pri"'}>Polski</button><button id="lgEN" ${EN?'class="pri"':''}>English</button></div>
+<div class="btns"><button class="pri" data-close="1">OK</button></div>`);
+ const setL=async l=>{await api('/api/lang',{lang:l});S.lang=l;applyLang();closeM();if(P.length)show();keysDlg();};$('#lgPL').onclick=()=>setL('pl');$('#lgEN').onclick=()=>setL('en');}
 $('#bKeys').onclick=keysDlg;
 // ---------- lupa 100% ----------
 let zoomOn=false,zm=[0.5,0.5],mouse=[0,0];
@@ -209,35 +215,35 @@ function cmpDraw(){[['pA',cA],['pB',cB]].forEach(([id,k])=>{const pn=$('#'+id),p
 function cmpMove(d){const v=vis();if(cAct==='A'){let k=v.indexOf(cA)+d;if(v[k]===cB)k+=d;if(k>=0&&k<v.length)cA=v[k];}else{let k=v.indexOf(cB)+d;if(v[k]===cA)k+=d;if(k>=0&&k<v.length)cB=v[k];}markSeen([P[cA].i,P[cB].i],P[cB].i);cmpDraw();}
 let wzor=null;
 $('#bTime').onclick=()=>{const cams=Object.keys(S.cams);const p=P[cur];
- modal(`<h2>Czas aparatów</h2><p>Zegary aparatów rzadko są zgodne. Wskaż ten sam moment z dwóch aparatów, a program przesunie cały aparat. Pliki RAW się nie zmieniają.</p>`+
- cams.map(c=>`<div class="row" style="cursor:default"><span style="flex:1">${c} <span style="color:var(--mu)">· ${S.cams[c]} zdj.</span></span>przesunięcie <input type="number" step="1" data-c="${c}" value="${Math.round(S.offsets[c]||0)}" style="width:90px"> s</div>`).join('')+
- `<div style="margin-top:12px;color:var(--mu)">Bieżące zdjęcie: ${p.n} (${p.cam.split(' · ')[0]}, ${fmtT(p.t)})</div>`+
- `<div class="btns" style="justify-content:flex-start"><button id="tA">To zdjęcie = wzorzec</button><button id="tB" ${wzor?'':'disabled'}>To ten sam moment co wzorzec${wzor?' ('+wzor.n+')':''}</button></div>`+
- `<div class="btns"><button data-close="1">Anuluj</button><button class="pri" id="tSave">Zapisz i ułóż</button></div>`);
- $('#tA').onclick=()=>{wzor={n:p.n,t:p.t,cam:p.cam};closeM();toast('Wzorzec zapamiętany. Znajdź ten sam moment z innego aparatu i otwórz „Czas aparatów”.');};
- $('#tB').onclick=()=>{if(!wzor)return;if(wzor.cam===p.cam){toast('Wybierz zdjęcie z innego aparatu');return;}const inp=document.querySelector(`input[data-c="${p.cam}"]`);inp.value=Math.round(+inp.value+(wzor.t-p.t));toast('Różnica policzona – kliknij „Zapisz i ułóż”');};
- $('#tSave').onclick=async()=>{const o={};document.querySelectorAll('input[data-c]').forEach(i=>o[i.dataset.c]=+i.value||0);const name=P[cur].n;await api('/api/offsets',{offsets:o});closeM();S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast('Zdjęcia ułożone według czasu');};};
+ modal(`<h2>${L('Czas aparatów','Camera time')}</h2><p>${L('Zegary aparatów rzadko są zgodne. Wskaż ten sam moment z dwóch aparatów, a program przesunie cały aparat. Pliki RAW się nie zmieniają.','Camera clocks rarely match. Show the same moment from two cameras and the program shifts the whole camera. RAW files are not changed.')}</p>`+
+ cams.map(c=>`<div class="row" style="cursor:default"><span style="flex:1">${c} <span style="color:var(--mu)">· ${S.cams[c]} ${L('zdj.','photos')}</span></span>${L('przesunięcie','offset')} <input type="number" step="1" data-c="${c}" value="${Math.round(S.offsets[c]||0)}" style="width:90px"> s</div>`).join('')+
+ `<div style="margin-top:12px;color:var(--mu)">${L('Bieżące zdjęcie','Current photo')}: ${p.n} (${p.cam.split(' · ')[0]}, ${fmtT(p.t)})</div>`+
+ `<div class="btns" style="justify-content:flex-start"><button id="tA">${L('To zdjęcie = wzorzec','This photo = reference')}</button><button id="tB" ${wzor?'':'disabled'}>${L('To ten sam moment co wzorzec','Same moment as the reference')}${wzor?' ('+wzor.n+')':''}</button></div>`+
+ `<div class="btns"><button data-close="1">${L('Anuluj','Cancel')}</button><button class="pri" id="tSave">${L('Zapisz i ułóż','Save and sort')}</button></div>`);
+ $('#tA').onclick=()=>{wzor={n:p.n,t:p.t,cam:p.cam};closeM();toast(L('Wzorzec zapamiętany. Znajdź ten sam moment z innego aparatu i otwórz „Czas aparatów”.','Reference saved. Find the same moment from another camera and open “Camera time”.'));};
+ $('#tB').onclick=()=>{if(!wzor)return;if(wzor.cam===p.cam){toast(L('Wybierz zdjęcie z innego aparatu','Choose a photo from another camera'));return;}const inp=document.querySelector(`input[data-c="${p.cam}"]`);inp.value=Math.round(+inp.value+(wzor.t-p.t));toast(L('Różnica policzona – kliknij „Zapisz i ułóż”','Difference calculated – click “Save and sort”'));};
+ $('#tSave').onclick=async()=>{const o={};document.querySelectorAll('input[data-c]').forEach(i=>o[i.dataset.c]=+i.value||0);const name=P[cur].n;await api('/api/offsets',{offsets:o});closeM();S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=Math.max(0,P.findIndex(p=>p.n===name));show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));};};
 $('#bDone').onclick=()=>{const un=P.map((p,k)=>k).filter(k=>!P[k].seen);
- if(un.length){modal(`<h2>Zostało ${un.length.toLocaleString('pl-PL')} nieobejrzanych</h2><p>Nie wszystkie zdjęcia zostały obejrzane (na pasku pod zdjęciami mają pomarańczową kropkę). Możesz do nich wrócić albo wyeksportować wybór już teraz.</p><div class="btns"><button id="exAny">Eksportuj mimo to</button><button class="pri" id="goU">Przejdź do nieobejrzanych</button></div>`);
+ if(un.length){modal(`<h2>${L(`Zostało ${un.length.toLocaleString(LOC)} nieobejrzanych`,`${un.length.toLocaleString(LOC)} photos not viewed yet`)}</h2><p>${L('Nie wszystkie zdjęcia zostały obejrzane (na pasku pod zdjęciami mają pomarańczową kropkę). Możesz do nich wrócić albo wyeksportować wybór już teraz.','Not all photos have been viewed (they have an orange dot in the strip below). You can go back to them or export your picks now.')}</p><div class="btns"><button id="exAny">${L('Eksportuj mimo to','Export anyway')}</button><button class="pri" id="goU">${L('Przejdź do nieobejrzanych','Go to unviewed')}</button></div>`);
   $('#goU').onclick=()=>{closeM();filt=false;cur=un[0];show();};$('#exAny').onclick=()=>{closeM();exportDlg();};return;}
  exportDlg();};
 async function exportDlg(){const n=P.filter(p=>p.pick).length;
- if(!n){toast('Nie wybrano żadnego zdjęcia');return;}
- const ds=await api('/api/disks');const src=S.folder.split('/');const def=(src[1]==='Volumes'?'/Volumes/'+src[2]:(ds.find(d=>d.name.startsWith('Biurko'))||ds[0])?.path)||'';
- const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+' po selekcji';
- modal(`<h2>Eksport wybranych zdjęć</h2><p>Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.</p><div style="margin-bottom:6px;color:var(--mu)">Dysk</div>`+
-  ds.map(d=>`<div class="row${d.path===def?' on':''}" data-p="${d.path}"><span style="flex:1">💾 ${d.name}</span><span style="color:var(--mu)">wolne ${gb(d.free)}</span></div>`).join('')+
-  `<div style="margin:12px 0 6px;color:var(--mu)">Nazwa folderu</div><input type="text" id="fn" value="${nm}">`+
-  `<div style="margin:12px 0 6px;color:var(--mu)">Wszystkie zdjęcia z wesela (przed selekcją) są na dysku</div><input type="text" id="sd" value="${src[1]==='Volumes'?src[2]:'Ten Mac'}"><div class="btns"><button data-close="1">Anuluj</button><button class="pri" id="go">Eksportuj ${n} zdjęć</button></div>`);
+ if(!n){toast(L('Nie wybrano żadnego zdjęcia','No photos picked'));return;}
+ const ds=await api('/api/disks');const src=S.folder.split('/');const def=(src[1]==='Volumes'?'/Volumes/'+src[2]:(ds.find(d=>d.desk)||ds[0])?.path)||'';
+ const nm=S.name.replace(/\s*(do selekcji|fotki do selekcji)\s*/i,' ').replace(/do selekcji/i,'').replace(/_/g,' ').trim()+L(' po selekcji',' picks');
+ modal(`<h2>${L('Eksport wybranych zdjęć','Export picked photos')}</h2><p>${L(`Kopiuję ${n} zielonych zdjęć razem z plikami .xmp. Oryginały zostają na miejscu.`,`Copying ${n} picked photos together with their .xmp files. Originals stay where they are.`)}</p><div style="margin-bottom:6px;color:var(--mu)">${L('Dysk','Drive')}</div>`+
+  ds.map(d=>`<div class="row${d.path===def?' on':''}" data-p="${d.path}"><span style="flex:1">💾 ${d.name}</span><span style="color:var(--mu)">${L('wolne','free')} ${gb(d.free)}</span></div>`).join('')+
+  `<div style="margin:12px 0 6px;color:var(--mu)">${L('Nazwa folderu','Folder name')}</div><input type="text" id="fn" value="${nm}">`+
+  `<div style="margin:12px 0 6px;color:var(--mu)">${L('Wszystkie zdjęcia z wesela (przed selekcją) są na dysku','All photos from the session (before culling) are on drive')}</div><input type="text" id="sd" value="${src[1]==='Volumes'?src[2]:L('Ten Mac','This Mac')}"><div class="btns"><button data-close="1">${L('Anuluj','Cancel')}</button><button class="pri" id="go">${L(`Eksportuj ${n} zdjęć`,`Export ${n} photos`)}</button></div>`);
  let disk=def;document.querySelectorAll('.row[data-p]').forEach(e=>e.onclick=()=>{disk=e.dataset.p;document.querySelectorAll('.row[data-p]').forEach(x=>x.classList.toggle('on',x===e));});
  $('#go').onclick=async()=>{const r=await api('/api/export',{disk,folder:$('#fn').value,who:'Linda',src_disk:$('#sd').value.trim()});if(r.error){toast(r.error);return;}window._lockM=true;
-  modal(`<h2>Eksportuję…</h2><p id="ep">Przygotowanie</p><div class="bar"><i id="eb"></i></div>`);
-  const t=setInterval(async()=>{const e=await api('/api/export');$('#ep').textContent=`${e.done} z ${e.total} zdjęć · ${gb(e.bytes||0)}`;$('#eb').style.width=(e.total?100*e.done/e.total:0)+'%';
-   if(!e.running){clearInterval(t);window._lockM=false;const disk=e.dest.startsWith('/Volumes/')?e.dest.split('/')[2]:'Ten Mac (Biurko)';
-    modal(e.error?`<h2>Eksport przerwany</h2><p>${e.error}</p><div class="btns"><button data-close="1">Zamknij</button></div>`:
-     `<h2>Gotowe</h2><p>Zapisano <b style="color:var(--tx)">${e.done} zdjęć</b> na dysku <b style="color:var(--tx)">${disk}</b> w folderze <b style="color:var(--tx)">${e.dest.split('/').pop()}</b>.</p>`+
-     (e.bad&&e.bad.length?`<p style="color:var(--rd)">Nie skopiowały się w całości: ${e.bad.join(', ')}</p>`:`<p>Wszystkie pliki sprawdzone. Wpis dodany do historii selekcji.</p>`)+
-     `<div class="btns"><button data-close="1">Zamknij</button><button class="pri" id="rv">Pokaż w Finderze</button></div>`);
+  modal(`<h2>${L('Eksportuję…','Exporting…')}</h2><p id="ep">${L('Przygotowanie','Preparing')}</p><div class="bar"><i id="eb"></i></div>`);
+  const t=setInterval(async()=>{const e=await api('/api/export');$('#ep').textContent=`${e.done} ${L('z','of')} ${e.total} ${L('zdjęć','photos')} · ${gb(e.bytes||0)}`;$('#eb').style.width=(e.total?100*e.done/e.total:0)+'%';
+   if(!e.running){clearInterval(t);window._lockM=false;const disk=e.dest.startsWith('/Volumes/')?e.dest.split('/')[2]:L('Ten Mac (Biurko)','This Mac (Desktop)');
+    modal(e.error?`<h2>${L('Eksport przerwany','Export stopped')}</h2><p>${e.error}</p><div class="btns"><button data-close="1">${L('Zamknij','Close')}</button></div>`:
+     `<h2>${L('Gotowe','Done')}</h2><p>${L('Zapisano','Saved')} <b style="color:var(--tx)">${e.done} ${L('zdjęć','photos')}</b> ${L('na dysku','on drive')} <b style="color:var(--tx)">${disk}</b> ${L('w folderze','in folder')} <b style="color:var(--tx)">${e.dest.split('/').pop()}</b>.</p>`+
+     (e.bad&&e.bad.length?`<p style="color:var(--rd)">${L('Nie skopiowały się w całości','Not copied completely')}: ${e.bad.join(', ')}</p>`:`<p>${L('Wszystkie pliki sprawdzone. Wpis dodany do historii selekcji.','All files verified. Added to the culling history.')}</p>`)+
+     `<div class="btns"><button data-close="1">${L('Zamknij','Close')}</button><button class="pri" id="rv">${L('Pokaż w Finderze','Show in Finder')}</button></div>`);
     if(!e.error)$('#rv').onclick=()=>api('/api/reveal',{path:e.dest});}},500);};}
 // ---------- klawisze ----------
 document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.key==='Escape'&&!window._lockM)closeM();else if(e.key==='Enter'&&e.target.tagName!=='INPUT'){const b=$('#mb .btns button.pri')||$('#mb .btns button');if(b){e.preventDefault();b.click();}}return;}

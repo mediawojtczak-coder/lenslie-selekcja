@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.14"
+VERSION = "0.15"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +29,28 @@ CODE = os.path.join(SUPPORT, "kod")   # tu trafiają pobrane nowe wersje, gdy fo
 RAW_EXT = (".cr3", ".cr2", ".arw", ".nef", ".raf", ".dng", ".orf", ".rw2")
 PICK_LABELS = ("Green", "Red")      # zielony = wybór Lindy; czerwony = wybór ze starego Photo Mechanic
 SERIES_GAP = 2.0                    # zdjęcia co najwyżej 2 s od siebie (po synchronizacji) = jedna seria
+SETTINGS = os.path.join(SUPPORT, "ustawienia.json")
+LANG = {}
+
+def settings():
+    try: return json.load(open(SETTINGS))
+    except Exception: return {}
+
+def lang():
+    """Język programu: wybrany ręcznie w ustawieniach, inaczej wg języka Maca (polski -> pl, każdy inny -> en)."""
+    st = settings().get("lang")
+    if st in ("pl", "en"): return st
+    if "sys" not in LANG:
+        LANG["sys"] = "pl"
+        if sys.platform == "darwin":
+            try:
+                out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=3).stdout
+                m = re.search(r'([a-zA-Z]{2})[-_"\s,]', out)
+                LANG["sys"] = "pl" if (m and m.group(1).lower() == "pl") else "en"
+            except Exception: pass
+    return LANG["sys"]
+
+def T(pl, en): return en if lang() == "en" else pl
 
 def log(*a):
     with open(os.path.join(SUPPORT, "log.txt"), "a") as f:
@@ -75,7 +97,7 @@ def update_check():
             for name, data in new.items(): atomic_write(os.path.join(CODE, name), data)
             target = CODE
         UPD_TARGET["dir"] = target
-        atomic_write(os.path.join(SUPPORT, "aktualizacja.json"), json.dumps({"z": VERSION, "na": info["version"], "co": info.get("notes", "")}, ensure_ascii=False))
+        atomic_write(os.path.join(SUPPORT, "aktualizacja.json"), json.dumps({"z": VERSION, "na": info["version"], "co": info.get("notes", ""), "co_en": info.get("notes_en", "")}, ensure_ascii=False))
         log("zaktualizowano", VERSION, "->", info["version"])
         return True
     except Exception as e:
@@ -454,7 +476,7 @@ def disks():
     roots = ["/Volumes/" + d for d in sorted(os.listdir("/Volumes"))] if os.path.isdir("/Volumes") else []
     desk = os.path.expanduser("~/Desktop")
     if os.path.isdir(desk):   # dysk tego Maca (folder na Biurku)
-        try: u = shutil.disk_usage(desk); out.append({"path": desk, "name": "Biurko (ten Mac)", "free": u.free, "total": u.total})
+        try: u = shutil.disk_usage(desk); out.append({"path": desk, "name": T("Biurko (ten Mac)", "Desktop (this Mac)"), "desk": True, "free": u.free, "total": u.total})
         except Exception: pass
     if not roots and not out: roots = [os.path.expanduser("~")]
     for r in roots:
@@ -478,7 +500,7 @@ def export(sess, dest, who, src_disk=""):
             EXPORT["done"] += 1
         EXPORT["bad"] = bad
         h = json.load(open(HISTORY)) if os.path.exists(HISTORY) else []
-        disk = dest.split("/")[2] if dest.startswith("/Volumes/") else "Ten Mac"
+        disk = dest.split("/")[2] if dest.startswith("/Volumes/") else T("Ten Mac", "This Mac")
         h.insert(0, {"date": time.strftime("%Y-%m-%d %H:%M"), "wesele": os.path.basename(sess.folder.rstrip("/")),
                      "kto": who, "wybrane": len(idx), "wszystkie": len(sess.files), "dysk": disk, "folder": dest,
                      "zrodlo": sess.folder, "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
@@ -507,7 +529,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, open(os.path.join(HERE, "selekcja.html"), "rb").read(), "text/html; charset=utf-8")
         if u.path == "/api/state":
             d = s.snapshot() if s else {"photos": None}
-            d["version"] = VERSION; d["newver"] = NEWVER["v"]
+            d["version"] = VERSION; d["newver"] = NEWVER["v"]; d["lang"] = lang()
             if "upd" not in UPD: UPD["upd"] = update_notice()
             if UPD["upd"] and not UPD.get("shown"): d["updated"] = UPD["upd"]; UPD["shown"] = True
             return self.send(200, d)
@@ -540,8 +562,11 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); b = self.body(); s = SESS["s"]
         if u.path == "/api/open":
             f = b.get("folder", "")
-            if not os.path.isdir(f): return self.send(400, {"error": "Nie ma takiego folderu."})
+            if not os.path.isdir(f): return self.send(400, {"error": T("Nie ma takiego folderu.", "This folder does not exist.")})
             SESS["s"] = Session(f); return self.send(200, {"ok": True, "total": len(SESS["s"].files)})
+        if u.path == "/api/lang":
+            st = settings(); st["lang"] = b.get("lang") if b.get("lang") in ("pl", "en") else None
+            atomic_write(SETTINGS, json.dumps(st)); return self.send(200, {"ok": True, "lang": lang()})
         if u.path == "/api/pick_folder":
             w = WIN.get("w")
             if w:
@@ -549,7 +574,7 @@ class H(BaseHTTPRequestHandler):
                 r = w.create_file_dialog(webview.FOLDER_DIALOG)
                 return self.send(200, {"folder": r[0] if r else ""})
             return self.send(200, {"folder": ""})
-        if not s: return self.send(400, {"error": "Najpierw otwórz folder."})
+        if not s: return self.send(400, {"error": T("Najpierw otwórz folder.", "Open a folder first.")})
         if u.path == "/api/mark":
             s.mark(int(b["i"]), bool(b["pick"])); return self.send(200, {"ok": True})
         if u.path == "/api/undo":
@@ -560,7 +585,7 @@ class H(BaseHTTPRequestHandler):
             with s.lock: s.offsets = {k: float(v) for k, v in b.get("offsets", {}).items()}
             s.reorder(); s.save_state(); return self.send(200, {"ok": True})
         if u.path == "/api/export":
-            if EXPORT.get("running"): return self.send(400, {"error": "Eksport już trwa."})
+            if EXPORT.get("running"): return self.send(400, {"error": T("Eksport już trwa.", "Export is already running.")})
             dest = os.path.join(b["disk"], b["folder"].strip().replace("/", "-"))
             threading.Thread(target=export, args=(s, dest, b.get("who", "Linda"), b.get("src_disk", "")), daemon=True).start()
             return self.send(200, {"ok": True, "dest": dest})
