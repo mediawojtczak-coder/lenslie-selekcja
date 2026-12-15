@@ -1,9 +1,9 @@
 {
- "version": "0.30",
+ "version": "0.31",
  "files": {
-  "selekcja.py": "61b1c93187facd2fc12f5dd5d9326a7b2fcd25a7b56c79b44ed005d45030ba25",
-  "selekcja.html": "9a2040ceab99609295d56ac0cd3429d9c14846b94df844d0718cf64d090e20b9"
+  "selekcja.py": "2df99d7728a6ed46bc1cb829976741f7ef2052ee4d6ebbe22f8e2da90328b2e2",
+  "selekcja.html": "5c6058f92ac8c2847a5d103f03bf0cb7f34796a9afc788e9f0c3dfb1dc74263f"
  },
- "notes": "Pewniejsze pobieranie modułu AI: zawieszone pobieranie program sam przerywa i ponawia, a stare, wiszące procesy już go nie blokują.",
- "notes_en": "More reliable AI module download: a stalled download is stopped and retried automatically, and leftover stuck processes no longer block it."
+ "notes": "Wspólne uczenie AI jest teraz domyślnie włączone: program wysyła tylko liczby opisujące zdjęcia i decyzje (nigdy zdjęcia ani e-mail). Możesz to wyłączyć w ustawieniach.",
+ "notes_en": "Shared AI learning is now on by default: the app sends only numbers describing photos and decisions (never photos or email). You can turn it off in settings."
 }

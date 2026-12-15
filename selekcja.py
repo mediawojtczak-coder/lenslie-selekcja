@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.30"
+VERSION = "0.31"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -643,7 +643,11 @@ def ai_rows(sess, F):
 
 AI_BASE = os.path.join(AI_DIR, "wspolny.json")
 
-def ai_share(): return settings().get("ai_share")   # None = jeszcze nie pytaliśmy, True / False = decyzja fotografa
+def ai_share():
+    """Wspólne uczenie AI – domyślnie włączone (prawnie uzasadniony interes, z możliwością wyłączenia).
+    Dane wysyłamy dopiero, gdy fotograf zobaczył informację o tym (ai_share_info). False = wyłączył."""
+    st = settings()
+    return st.get("ai_share") is not False and bool(st.get("ai_share_info") or st.get("ai_share") is True)
 
 def ai_base(fetch=True):
     """Wspólny model (z danych fotografów, którzy się zgodzili) – pobierany z serwera najwyżej raz na 12 h."""
@@ -1004,7 +1008,7 @@ class Session:
         return {"on": ai_on(), "installing": bool(AI_STATE.get("installing")), "pct": AI_STATE.get("pct", 0), "mb": AI_STATE.get("mb", 0), "failed": bool(AI_STATE.get("install_failed")) and "np" not in _LIBS, "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
                 "sessions": m.get("sessions", 0) if own else 0, "ratio": round(100 * m["ratio"]) if m.get("ratio") else None,
                 "share": ai_share(), "base_users": m.get("users") or m.get("base_users") or 0,
-                "ask": ai_share() is None and bool(ai_sample_files()), **self.ai_stats}
+                "ask": not settings().get("ai_share_info") and settings().get("ai_share") is None, **self.ai_stats}
 
     def pos_index(self):
         if self.pos_name in self.names: return self.names.index(self.pos_name)
@@ -1268,7 +1272,7 @@ class H(BaseHTTPRequestHandler):
             if st["ai"] and s and not s.stopped: threading.Thread(target=s._ai_loop, daemon=True).start()
             return self.send(200, {"ok": True, "on": st["ai"]})
         if u.path == "/api/ai/share":
-            st = settings(); st["ai_share"] = bool(b.get("on")); atomic_write(SETTINGS, json.dumps(st))
+            st = settings(); st["ai_share"] = bool(b.get("on")); st["ai_share_info"] = True; atomic_write(SETTINGS, json.dumps(st))
             if st["ai_share"] and s: threading.Thread(target=s.ai_learn, kwargs={"force": True}, daemon=True).start()
             return self.send(200, {"ok": True, "share": st["ai_share"]})
         if u.path == "/api/ai/reset":
