@@ -1,3 +1,9 @@
-__pycache__/
 *.lstmp
 .DS_Store
+__pycache__/
+styl/cache/
+styl/dane.npz
+styl/licencja.json
+styl/log.txt
+styl/model.pkl
+styl/tmp/

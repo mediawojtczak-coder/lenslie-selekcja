@@ -37,6 +37,7 @@ function W.ensureUv()
 end
 
 function W.ready()
+  if W.win then return false, W.t('Lenslie Styl działa na razie tylko na Macu. Wersja na Windows jest w przygotowaniu.', 'Lenslie Styl currently works on Mac only. A Windows version is on the way.') end
   if not LrFileUtils.exists(LrPathUtils.child(W.app, 'styl.py')) then return false, W.t('Wtyczka musi leżeć w folderze „Lenslie Styl” obok pliku styl.py.', 'The plug-in must stay in the “Lenslie Styl” folder next to styl.py.') end
   if not W.ensureUv() then return false, W.t('Nie udało się zainstalować składników programu. Sprawdź połączenie z internetem i spróbuj ponownie.', 'Couldn\'t install the components. Check your internet connection and try again.') end
   LrFileUtils.createAllDirectories(W.tmp)
@@ -204,6 +205,7 @@ function W.learnPhotos(photos, label, show)
   local LrApplication = import 'LrApplication'
   local ok, why = W.ready()
   if not ok then if show then LrDialogs.message('Lenslie Styl', why, 'critical') end return end
+  if not require('Licencja').ok(not show) then return end
   local file = LrPathUtils.child(W.tmp, 'nauka-' .. os.time() .. '-' .. math.random(1000, 9999) .. '.tsv')
   local n, used = W.writeLearn(photos, file)
   W.writeExif(used)

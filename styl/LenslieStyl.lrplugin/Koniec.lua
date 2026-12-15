@@ -9,6 +9,7 @@ LrTasks.startAsyncTask(function()
   local ok, why = W.ready()
   if not ok then LrDialogs.message('Lenslie Styl', why, 'critical') return end
   if W.update() then return end
+  if not require('Licencja').ok() then return end
   local catalog = LrApplication.activeCatalog()
   local photos = W.activePhotos(catalog)
   local raws = W.raws(photos)

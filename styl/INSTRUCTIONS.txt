@@ -7,6 +7,12 @@ INSTALL (once, no Terminal)
    shown in the activity bar, top left in Lightroom).
    Don't move the “Lenslie Styl” folder later (if you do, add the plug-in again).
 
+ACCOUNT
+• Lenslie Styl is an add-on to Lenslie Select: €7 a month, first 7 days free.
+• If Lenslie Select is signed in on this Mac, Styl signs in by itself.
+  Otherwise enter your Select email – you'll get a code.
+• Account status and the “Account” button: File → Plug-in Manager → Lenslie Styl.
+
 FIRST LEARNING
 • On first start the plug-in lists the sessions in your catalog (newest first).
   Tick 2–3 weddings edited the way you like → “Learn”. It learns in the background

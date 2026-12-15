@@ -37,6 +37,7 @@ function K.run()
   LrFunctionContext.callWithContext('LenslieKreator', function(context)
     local ok, why = W.ready()
     if not ok then LrDialogs.message('Lenslie Styl', why, 'critical') return end
+    if not require('Licencja').ok() then return end
     local catalog = LrApplication.activeCatalog()
     local scan = LrProgressScope { title = W.t('Lenslie Styl – szukam sesji w katalogu', 'Lenslie Styl – finding sessions in your catalog'), functionContext = context }
     local list = folders(catalog)

@@ -540,6 +540,74 @@ def measure(tsv):
         out += T("\n\nPoprzednie sesje (prawie trafione): ", "\n\nPrevious sessions (nearly right): ") + ", ".join(f"{h[1][:18]} {h[4]}%" for h in hist[-6:-1])
     return out
 
+# ---------- licencja: Lenslie Styl to dodatek do konta Lenslie Select ----------
+SERVER = os.environ.get("LS_SERVER", "https://pick.lenslie.com").rstrip("/")
+LIC = os.path.join(HOME, "licencja.json")
+OFFLINE_DAYS = 7
+def select_lic_file():
+    if MAC: return os.path.expanduser("~/Library/Application Support/Lenslie Selekcja/licencja.json")
+    if sys.platform == "win32": return os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Lenslie Selekcja", "licencja.json")
+    return os.path.expanduser("~/.lenslie-selekcja/licencja.json")
+
+def api(path, payload):
+    import urllib.request, urllib.error
+    req = urllib.request.Request(SERVER + path, data=json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json", "User-Agent": "LenslieStyl"})
+    try:
+        r = urllib.request.urlopen(req, timeout=12); return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read() or b"{}")
+        except Exception: return e.code, {}
+    except Exception as e:
+        log("serwer niedostępny", path, repr(e)); return 0, None
+
+def lic_load(p=None):
+    try:
+        with open(p or LIC, encoding="utf-8") as f: return json.load(f)
+    except Exception: return {}
+
+def lic_save(d):
+    tmp = LIC + ".nowy"
+    with open(tmp, "w", encoding="utf-8") as f: json.dump(d, f)
+    os.replace(tmp, LIC)
+
+def licencja():
+    """LIC|stan|email|token – stan: ok | brak_stylu | brak_select | login | offline"""
+    if os.environ.get("LS_NO_LICENSE"): print("LIC|ok||"); return
+    d = lic_load()
+    if not d.get("license"):   # zalogowany Lenslie Select na tym komputerze → bez drugiego logowania
+        s = lic_load(select_lic_file())
+        if s.get("license"): d = {"license": s["license"], "email": s.get("email", "")}
+    if not d.get("license"): print("LIC|login||"); return
+    code, r = api("/api/status", {"license": d["license"]})
+    if code == 200 and r:
+        d.update(status=r.get("status"), styl=bool(r.get("styl")), email=r.get("email", d.get("email", "")), checked=time.time())
+        if d["status"] in ("active", "past_due") and d["styl"]: d["last_ok"] = time.time()
+        lic_save(d)
+    elif code == 401:
+        d = {}; lic_save(d); print("LIC|login||"); return
+    if d.get("status") not in ("active", "past_due"): st = "brak_select" if d.get("status") else "offline"
+    elif not d.get("styl"): st = "brak_stylu"
+    elif time.time() - d.get("last_ok", 0) > OFFLINE_DAYS * 86400: st = "offline"
+    else: st = "ok"
+    if code == 0 and time.time() - d.get("last_ok", 0) <= OFFLINE_DAYS * 86400 and d.get("styl"): st = "ok"   # bez internetu: 7 dni działa
+    print(f"LIC|{st}|{d.get('email', '')}|{d.get('license', '')}")
+
+def login(email):
+    code, r = api("/api/login", {"email": email, "lang": LANG})
+    if code == 200 and r and r.get("ticket"):
+        d = lic_load(); d["ticket"] = r["ticket"]; d["email"] = email; lic_save(d); print("LOGIN|kod"); return
+    print("LOGIN|" + ((r or {}).get("error") or ("offline" if code == 0 else "blad")))
+
+def kod(code_):
+    d = lic_load()
+    code, r = api("/api/verify", {"ticket": d.get("ticket", ""), "code": code_})
+    if code == 200 and r and r.get("license"):
+        lic_save({"license": r["license"], "email": r.get("email", ""), "status": r.get("status"), "styl": bool(r.get("styl")),
+                  "last_ok": time.time() if r.get("styl") else 0, "checked": time.time()})
+        print("KOD|ok"); return
+    print("KOD|" + ((r or {}).get("error") or "blad"))
+
 REPO = os.environ.get("LS_STYL_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/styl/")
 
 def update():
@@ -585,6 +653,9 @@ if __name__ == "__main__":
         elif c == "ocena": ocena()
         elif c == "ai": print("OK" if ensure_ai() else "BRAK")
         elif c == "jezyk": print("JEZYK|" + system_lang())
+        elif c == "licencja": licencja()
+        elif c == "login": login(sys.argv[2].strip().lower())
+        elif c == "kod": kod(sys.argv[2].strip())
         elif c == "update": update()
         else:
             d = load_data(); n, ns = (0, 0) if d is None else (len(d["Y"]), len(set(d["S"])))

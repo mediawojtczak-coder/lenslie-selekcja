@@ -18,6 +18,7 @@ LrTasks.startAsyncTask(function()
     local ok, why = W.ready()
     if not ok then LrDialogs.message('Lenslie Styl', why, 'critical') return end
     if W.update() then return end   -- nowa wersja wtyczki pobrana: najpierw restart Lightrooma
+    if not require('Licencja').ok() then return end
     local Kr = require 'Kreator'
     if Kr.needed() then
       if LrDialogs.confirm(W.t('Lenslie Styl – najpierw poznajmy Twój styl', 'Lenslie Styl – let\'s learn your style first'),

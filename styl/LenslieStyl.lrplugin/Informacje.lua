@@ -24,10 +24,18 @@ return {
     props.stan = W.t('Sprawdzam…', 'Checking…')
     props.wiedza = '…'
     props.historia = history()
+    props.konto = '…'
     LrTasks.startAsyncTask(function()
       local uv = LrFileUtils.exists(W.uv)
       local okRun, txt = false, ''
       if uv then okRun, txt = W.run('stats') end
+      if uv then
+        local st, email = require('Licencja').state()
+        local opis = { ok = W.t('✓ aktywny', '✓ active'), brak_stylu = W.t('bez Lenslie Styl – kliknij „Konto”', 'no Lenslie Styl – click “Account”'),
+          brak_select = W.t('Lenslie Select nieaktywny', 'Lenslie Select not active'), login = W.t('niezalogowany – kliknij „Konto”', 'signed out – click “Account”'),
+          offline = W.t('brak połączenia', 'offline') }
+        props.konto = (email ~= '' and (email .. ' · ') or '') .. (opis[st] or st)
+      end
       props.stan = uv and (okRun and W.t('● Wszystko gotowe', '● All set') or W.t('● Program nie odpowiada – zobacz log.txt', '● Not responding – click “Send log”')) or W.t('● Składniki zainstalują się przy pierwszym użyciu', '● Components will install on first use')
       props.wiedza = okRun and (txt:gsub('%s+$', '')) or '–'
     end)
@@ -49,6 +57,10 @@ return {
         },
         f:separator { fill_horizontal = 1 },
         f:row { f:static_text { title = W.t('Program zna:', 'Knows:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'wiedza', width_in_chars = 50, height_in_lines = 2 } },
+        f:row { f:static_text { title = W.t('Konto:', 'Account:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'konto', width_in_chars = 50 },
+          f:push_button { title = W.t('Konto', 'Account'), action = function() LrTasks.startAsyncTask(function()
+            if require('Licencja').ok() then (import 'LrDialogs').message('Lenslie Styl', W.t('Lenslie Styl jest aktywny na tym komputerze.', 'Lenslie Styl is active on this computer.'), 'info') end
+          end) end } },
         f:row { f:static_text { title = W.t('Nauka po eksporcie:', 'Learn on export:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = (import 'LrPrefs').prefsForPlugin().exportOn and W.t('✓ działa', '✓ on') or W.t('nie ustawiona – kliknij „Nauka po eksporcie”', 'not set – click “Learn on export”'), width_in_chars = 50 } },
         f:row { f:static_text { title = W.t('Trafność na weselach:', 'Hit rate per wedding:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'historia', width_in_chars = 50, height_in_lines = 2 } },
         f:row {
