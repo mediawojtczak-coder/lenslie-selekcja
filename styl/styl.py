@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["numpy", "pillow", "scikit-learn", "onnxruntime"]
+# dependencies = ["numpy", "pillow", "scikit-learn", "onnxruntime", "rawpy", "opencv-python-headless>=4.8,<5.1"]
 # ///
 """Lenslie Styl – uczy się, jak Adam poprawia ekspozycję i balans bieli, i robi to sam.
 Komendy (wywołuje je wtyczka Lightrooma):
@@ -23,7 +23,9 @@ APPLIED = os.path.join(HOME, "zastosowane.tsv")   # co ustawił program (ścież
 HIST = os.path.join(HOME, "historia.tsv")         # trafność na kolejnych weselach
 ONNX = os.path.join(HOME, "dino.onnx")            # „oczy” programu: sieć neuronowa DINOv2 (rozumie, co jest na zdjęciu)
 START = os.path.join(HOME, "dino_start.npz")      # gotowe „spojrzenia” sieci na zdjęcia startowe (boot-…)
-MODEL_V = 2
+YUNET = os.path.join(HOME, "yunet.onnx")           # wykrywacz twarzy (OpenCV Zoo, licencja MIT)
+NX = 9   # cechy dodatkowe: balans bieli zmierzony przez aparat (z RAW) i kolor skóry na twarzach
+MODEL_V = 3
 KEYS = ["Exposure2012", "Temperature"]   # suwaki, które program ustawia sam (Tint dawał gorsze wyniki niż preset)
 LIMITS = {"Exposure2012": 2.0, "Temperature": 3000, "Tint": 30}
 
@@ -138,6 +140,66 @@ def ensure_E(d):
     d["E"] = E; np.savez(DATA, **d); log("dane: dodano spojrzenia sieci,", int((~np.isnan(E).any(1)).sum()), "z", n)
     return d
 
+def wb_raw(path):
+    """Balans bieli zmierzony przez aparat (zapisany w pliku RAW): log2 R/G, B/G, R/B. Najsilniejsza wskazówka,
+    jakie było światło – podgląd z aparatu jest już „wyrównany” automatycznym balansem i tego nie pokazuje."""
+    try:
+        import rawpy
+        with rawpy.imread(path) as r: cm = [float(x) for x in r.camera_whitebalance[:3]]
+        if min(cm) <= 0: return [np.nan] * 3
+        return [math.log2(cm[0] / cm[1]), math.log2(cm[2] / cm[1]), math.log2(cm[0] / cm[2])]
+    except Exception:
+        return [np.nan] * 3
+
+_yn = None
+def skin_img(jpg):
+    """Kolor skóry na twarzach (środek twarzy między oczami a ustami), w przestrzeni Lab: L, a, b, udział twarzy, b−a."""
+    global _yn
+    try:
+        import cv2
+        if _yn is None:
+            if not os.path.exists(YUNET): return [0.0] + [np.nan] * 5
+            _yn = cv2.FaceDetectorYN.create(YUNET, "", (320, 320), 0.6, 0.3, 50)
+        im = cv2.imread(jpg)
+        if im is None: return [0.0] + [np.nan] * 5
+        big = cv2.resize(im, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        _yn.setInputSize((big.shape[1], big.shape[0])); _, f = _yn.detect(big)
+        if f is None or len(f) == 0: return [0.0] + [np.nan] * 5
+        lab = cv2.cvtColor(big, cv2.COLOR_BGR2LAB).astype(np.float32); px = []; area = 0.0
+        for r in f[:5]:
+            x, y, w, h = r[:4]; ey = (r[5] + r[7]) / 2; my = (r[11] + r[13]) / 2
+            x0, x1 = int(x + 0.25 * w), int(x + 0.75 * w); y0, y1 = int(ey + 0.1 * h), int(my - 0.05 * h)
+            if x1 - x0 < 3 or y1 - y0 < 3 or x0 < 0 or y0 < 0: continue
+            q = lab[y0:y1, x0:x1].reshape(-1, 3); q = q[(q[:, 0] > 40) & (q[:, 0] < 245)]
+            if len(q) < 6: continue
+            px.append(q); area += float(w * h) / (big.shape[0] * big.shape[1])
+        if not px: return [0.0] + [np.nan] * 5
+        m = np.median(np.vstack(px), 0)
+        return [float(len(px)), float(m[0]), float(m[1]), float(m[2]), area, float(m[2] - m[1])]
+    except Exception:
+        return [0.0] + [np.nan] * 5
+
+def extra(path):
+    """[R/G, B/G, R/B z aparatu, L, a, b skóry, udział twarzy, b−a skóry, czy jest twarz] – NaN, gdy brak."""
+    fp = os.path.join(CACHE, key(path) + ".x.npy")
+    if os.path.exists(fp): return np.load(fp)
+    j = preview(path)
+    sk = skin_img(j) if j else [0.0] + [np.nan] * 5
+    v = np.array(wb_raw(path) + sk[1:] + [1.0 if sk[0] > 0 else 0.0], dtype=np.float64)
+    np.save(fp, v); return v
+
+def center_nan(A, S):
+    """Odejmuje medianę sesji (pomija brakujące wartości)."""
+    A = A.copy()
+    for s in set(S.tolist()):
+        i = S == s
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            m = np.nanmedian(A[i], 0)
+        A[i] -= np.where(np.isfinite(m), m, 0)
+    return A
+
 def feat(path):
     fp = os.path.join(CACHE, key(path) + ".npy")
     if os.path.exists(fp): return np.load(fp)
@@ -151,7 +213,11 @@ def read_tsv(p):
 
 def load_data():
     if not os.path.exists(DATA): return None
-    d = np.load(DATA, allow_pickle=True); return {k: d[k] for k in d.files}
+    d = np.load(DATA, allow_pickle=True); d = {k: d[k] for k in d.files}
+    if "X" not in d or len(d["X"]) != len(d["Y"]):   # starsze dane: cechy dodatkowe nieznane
+        X0 = d["X"] if "X" in d else np.zeros((0, NX))
+        d["X"] = np.vstack([X0, np.full((len(d["Y"]) - len(X0), NX), np.nan)])[:len(d["Y"])]
+    return d
 
 def train():
     import pickle
@@ -160,6 +226,7 @@ def train():
     Fs, Ys = F.copy(), Y.copy()
     for s in set(S):
         i = S == s; Fs[i] -= F[i].mean(0); Ys[i] -= np.median(Y[i], 0)
+    Fs = np.hstack([Fs, center_nan(d["X"], S)])   # + balans z aparatu i kolor skóry (względem reszty sesji)
     # wagi: sesje dodane już po starcie (z Twoimi poprawkami po programie) liczą się 3×, a nowsze bardziej niż starsze
     K = d["K"]; w = np.ones(len(Y))
     live = np.array([not str(k).startswith("boot-") for k in K])
@@ -209,6 +276,7 @@ def predict(lst, out):
     res = {}
     if ok:
         X = np.array([F[i] for i in ok]); X = X - X.mean(0)
+        XX = np.array([extra(paths[i]) for i in ok]); X = np.hstack([X, center_nan(XX, np.zeros(len(ok)))])
         models = load_models()
         med = lambda p: p - np.median(p, axis=0)
         P = med(np.column_stack([models["f"][k].predict(X) for k in KEYS]))
@@ -235,9 +303,9 @@ def predict(lst, out):
 
 def learn(tsv):
     """Wiersz: ścieżka \t sesja \t Exposure2012 \t Temperature \t Tint"""
-    d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object)}
+    d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object), "X": np.zeros((0, NX))}
     if ai_ok() and len(d["Y"]): d = ensure_E(d)
-    known = {k: i for i, k in enumerate(d["K"].tolist())}; F, Y, S, K, EN = [], [], [], [], []; upd = 0
+    known = {k: i for i, k in enumerate(d["K"].tolist())}; F, Y, S, K, EN, XN = [], [], [], [], [], []; upd = 0
     for r in read_tsv(tsv):
         p, s = r[0], r[1]
         try: y = [float(x) for x in r[2:2 + len(KEYS)]]
@@ -254,12 +322,14 @@ def learn(tsv):
             try: e = emb(p)
             except Exception: e = None
         F.append(v); Y.append(y); S.append(s); K.append(k); EN.append(e if e is not None else np.full(768, np.nan, np.float32))
+        XN.append(extra(p))
     if F or upd:
         F0 = d["F"] if d["F"].size else np.zeros((0, len(F[0])))
         if F:
             E0 = d["E"] if "E" in d and len(d["E"]) == len(d["Y"]) else np.full((len(d["Y"]), 768), np.nan, np.float32)
             d = {"F": np.vstack([F0, F]), "Y": np.vstack([d["Y"], Y]), "S": np.concatenate([d["S"], np.array(S, dtype=object)]),
-                 "K": np.concatenate([d["K"], np.array(K, dtype=object)]), "E": np.vstack([E0, np.array(EN, np.float32)])}
+                 "K": np.concatenate([d["K"], np.array(K, dtype=object)]), "E": np.vstack([E0, np.array(EN, np.float32)]),
+                 "X": np.vstack([d["X"] if "X" in d else np.full((len(d["Y"]), NX), np.nan), np.array(XN)])}
         np.savez(DATA, **d)
     log("nauka – nowe zdjęcia:", len(F), "zaktualizowane:", upd)
     train()
@@ -328,7 +398,10 @@ if __name__ == "__main__":
         if c == "prep":
             ai = ai_ok()
             for r in read_tsv(sys.argv[2]):
-                if feat(r[0]) is not None and ai:
+                if feat(r[0]) is not None:
+                    try: extra(r[0])
+                    except Exception as e: log("BŁĄD cech dodatkowych:", repr(e))
+                if ai and os.path.exists(os.path.join(CACHE, key(r[0]) + ".npy")):
                     try: emb(r[0])
                     except Exception as e: log("BŁĄD sieci:", repr(e)); ai = False
         elif c == "predict": predict(sys.argv[2], sys.argv[3])
