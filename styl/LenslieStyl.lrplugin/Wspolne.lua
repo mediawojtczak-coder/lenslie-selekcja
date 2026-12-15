@@ -106,6 +106,14 @@ function W.activePhotos(catalog)
   return photos
 end
 
+-- pozostałe suwaki (zapisywane do nauki, ta sama kolejność co EXTRA w styl.py)
+W.EXTRA = { 'Tint', 'Highlights2012', 'Shadows2012', 'Whites2012', 'Blacks2012', 'Contrast2012', 'Vibrance', 'Saturation',
+  'HueAdjustmentOrange', 'SaturationAdjustmentOrange', 'LuminanceAdjustmentOrange',
+  'HueAdjustmentYellow', 'SaturationAdjustmentYellow', 'LuminanceAdjustmentYellow',
+  'HueAdjustmentGreen', 'SaturationAdjustmentGreen', 'LuminanceAdjustmentGreen',
+  'HueAdjustmentAqua', 'SaturationAdjustmentAqua', 'LuminanceAdjustmentAqua',
+  'HueAdjustmentBlue', 'SaturationAdjustmentBlue', 'LuminanceAdjustmentBlue' }
+
 -- zapis ustawień zdjęć do nauki (ścieżka, sesja, ekspozycja, temperatura); zwraca liczbę wierszy i listę zdjęć
 function W.writeLearn(photos, file)
   local f = io.open(file, 'w'); local n = 0; local used = {}
@@ -116,7 +124,9 @@ function W.writeLearn(photos, file)
       -- pomijamy zdjęcia nieobrobione (zerowa ekspozycja i balans bieli „jak na ujęciu”) – nie ma się z czego uczyć
       local untouched = (s.Exposure2012 == 0) and (s.WhiteBalance == nil or s.WhiteBalance == 'As Shot')
       if path and s.Exposure2012 and s.Temperature and not untouched then
-        f:write(path, '\t', LrPathUtils.parent(path), '\t', tostring(s.Exposure2012), '\t', tostring(s.Temperature), '\n'); n = n + 1
+        f:write(path, '\t', LrPathUtils.parent(path), '\t', tostring(s.Exposure2012), '\t', tostring(s.Temperature))
+        for _, k in ipairs(W.EXTRA) do f:write('\t', s[k] ~= nil and tostring(s[k]) or '') end
+        f:write('\n'); n = n + 1
         used[#used + 1] = p
       end
     end

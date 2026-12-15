@@ -1,13 +1,13 @@
 {
- "version": "1.8.1",
- "notes": "Nauka przy eksporcie: wtyczka raz pokaże, jak dodać ją do presetu eksportu. Potem każdy eksport gotowej sesji uczy program sam, w tle. Stan widać w Menedżerze modułów.",
+ "version": "1.8.2",
+ "notes": "Przy nauce program zapisuje teraz wszystkie Twoje suwaki (odcień, kolory HSL, światła, cienie, biele, czernie, kontrast, jaskrawość). Na razie nadal ustawia tylko ekspozycję i balans bieli – resztę włączymy, gdy test pokaże, że trafia lepiej niż preset.",
  "files": {
-  "styl.py": "e5eeaba241f6d74892ad07d56b312a451b562bb1b9c6f2e157f14ce22fbcc270",
+  "styl.py": "070bb9a31dcb1337ed69036efad3d9fc2ce1488adf19ee102506a458d03aeebd",
   "INSTRUKCJA.txt": "60654171fba316560f49178efc1fdee82fe06c2f11e9be1b9eb4723943c10897",
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "LenslieStyl.lrplugin/Dopasuj.lua": "76dde6e7ce03918fe1e20812369c08b0110141ef7516c8859a0742de408317ed",
   "LenslieStyl.lrplugin/Eksport.lua": "a67d898e9167985dc88ad829e9801a7986ceefe38c1bd3bfac476a5e28bfa137",
-  "LenslieStyl.lrplugin/Info.lua": "54d700f4634a1c9f98c3c319e7d88cfbafe694386d07d7dfc2b90402bdf19f70",
+  "LenslieStyl.lrplugin/Info.lua": "07f64ae0e065587ab836a6483716672b9af8fd3e2df496cbe9f5e1c381030807",
   "LenslieStyl.lrplugin/Informacje.lua": "6c756c986c829a27fd1da95335c76bdccd63c0452cbd21408eb84f004e3b874c",
   "LenslieStyl.lrplugin/Koniec.lua": "913972fdcb96eeeece1855671bacad8717662a5ba56779e5ab7c398e04a5d2dd",
   "LenslieStyl.lrplugin/Metadane.lua": "be93a166d2a2e8ecdd82032b4abf97d64ec55cf42f46fda679d1cf747147bd90",
@@ -15,7 +15,7 @@
   "LenslieStyl.lrplugin/Tagset.lua": "fd9a03611af521a7afeaad353d0be21fea1519a22ac668eecab8b66a85da96e8",
   "LenslieStyl.lrplugin/Ucz.lua": "83d54f2de6fa6c481461e5586615d63943decd9af06a1b1b46117f143270f831",
   "LenslieStyl.lrplugin/UczPoEksporcie.lua": "6c17725abcca81fba278b9ae751b9953ab81c355694a93206114c237b0d95824",
-  "LenslieStyl.lrplugin/Wspolne.lua": "0e6a59dfdef74f0498ef9b6eff1f235418e9c695f5d5e9c61a1dea96e0eaaeb5",
+  "LenslieStyl.lrplugin/Wspolne.lua": "f8f33ab9aa4f58051cac389044cf738371e36c75981192257fef30bb9b1a218d",
   "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
   "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  }

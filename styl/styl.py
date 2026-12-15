@@ -27,6 +27,13 @@ YUNET = os.path.join(HOME, "yunet.onnx")           # wykrywacz twarzy (OpenCV Zo
 NX = 9   # cechy dodatkowe: balans bieli zmierzony przez aparat (z RAW) i kolor skóry na twarzach
 MODEL_V = 3
 KEYS = ["Exposure2012", "Temperature"]   # suwaki, które program ustawia sam (Tint dawał gorsze wyniki niż preset)
+# pozostałe suwaki – na razie tylko zapisywane (zbieramy dane), program ich jeszcze nie ustawia
+EXTRA = ["Tint", "Highlights2012", "Shadows2012", "Whites2012", "Blacks2012", "Contrast2012", "Vibrance", "Saturation",
+         "HueAdjustmentOrange", "SaturationAdjustmentOrange", "LuminanceAdjustmentOrange",
+         "HueAdjustmentYellow", "SaturationAdjustmentYellow", "LuminanceAdjustmentYellow",
+         "HueAdjustmentGreen", "SaturationAdjustmentGreen", "LuminanceAdjustmentGreen",
+         "HueAdjustmentAqua", "SaturationAdjustmentAqua", "LuminanceAdjustmentAqua",
+         "HueAdjustmentBlue", "SaturationAdjustmentBlue", "LuminanceAdjustmentBlue"]
 LIMITS = {"Exposure2012": 2.0, "Temperature": 3000, "Tint": 30}
 
 def log(*a):
@@ -217,7 +224,18 @@ def load_data():
     if "X" not in d or len(d["X"]) != len(d["Y"]):   # starsze dane: cechy dodatkowe nieznane
         X0 = d["X"] if "X" in d else np.zeros((0, NX))
         d["X"] = np.vstack([X0, np.full((len(d["Y"]) - len(X0), NX), np.nan)])[:len(d["Y"])]
+    if "Z" not in d or len(d["Z"]) != len(d["Y"]):   # pozostałe suwaki (zbierane od wersji 1.8.2)
+        Z0 = d["Z"] if "Z" in d else np.zeros((0, len(EXTRA)))
+        d["Z"] = np.vstack([Z0, np.full((len(d["Y"]) - len(Z0), len(EXTRA)), np.nan)])[:len(d["Y"])]
     return d
+
+def extra_vals(r):
+    """Pozostałe suwaki z wiersza nauki (kolumny po temperaturze); brakujące = NaN."""
+    z = np.full(len(EXTRA), np.nan)
+    for j, x in enumerate(r[2 + len(KEYS):2 + len(KEYS) + len(EXTRA)]):
+        try: z[j] = float(x)
+        except ValueError: pass
+    return z
 
 def train():
     import pickle
@@ -303,9 +321,10 @@ def predict(lst, out):
 
 def learn(tsv):
     """Wiersz: ścieżka \t sesja \t Exposure2012 \t Temperature \t Tint"""
-    d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object), "X": np.zeros((0, NX))}
+    d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object), "X": np.zeros((0, NX)), "Z": np.zeros((0, len(EXTRA)))}
     if ai_ok() and len(d["Y"]): d = ensure_E(d)
-    known = {k: i for i, k in enumerate(d["K"].tolist())}; F, Y, S, K, EN, XN = [], [], [], [], [], []; upd = 0
+    known = {k: i for i, k in enumerate(d["K"].tolist())}; F, Y, S, K, EN, XN, ZN = [], [], [], [], [], [], []; upd = 0
+    zupd = False
     for r in read_tsv(tsv):
         p, s = r[0], r[1]
         try: y = [float(x) for x in r[2:2 + len(KEYS)]]
@@ -314,6 +333,8 @@ def learn(tsv):
         if k in known:  # zdjęcie już znane – zapamiętaj nowsze (poprawione) ustawienia
             i = known[k]
             if not np.allclose(d["Y"][i], y): d["Y"][i] = y; upd += 1
+            z = extra_vals(r)
+            if not np.isnan(z).all() and not np.array_equal(np.nan_to_num(d["Z"][i], nan=-999), np.nan_to_num(z, nan=-999)): d["Z"][i] = z; zupd = True
             continue
         v = feat(p)
         if v is None: continue
@@ -322,14 +343,15 @@ def learn(tsv):
             try: e = emb(p)
             except Exception: e = None
         F.append(v); Y.append(y); S.append(s); K.append(k); EN.append(e if e is not None else np.full(768, np.nan, np.float32))
-        XN.append(extra(p))
-    if F or upd:
+        XN.append(extra(p)); ZN.append(extra_vals(r))
+    if F or upd or zupd:
         F0 = d["F"] if d["F"].size else np.zeros((0, len(F[0])))
         if F:
             E0 = d["E"] if "E" in d and len(d["E"]) == len(d["Y"]) else np.full((len(d["Y"]), 768), np.nan, np.float32)
             d = {"F": np.vstack([F0, F]), "Y": np.vstack([d["Y"], Y]), "S": np.concatenate([d["S"], np.array(S, dtype=object)]),
                  "K": np.concatenate([d["K"], np.array(K, dtype=object)]), "E": np.vstack([E0, np.array(EN, np.float32)]),
-                 "X": np.vstack([d["X"] if "X" in d else np.full((len(d["Y"]), NX), np.nan), np.array(XN)])}
+                 "X": np.vstack([d["X"] if "X" in d else np.full((len(d["Y"]), NX), np.nan), np.array(XN)]),
+                 "Z": np.vstack([d["Z"], np.array(ZN)])}
         np.savez(DATA, **d)
     log("nauka – nowe zdjęcia:", len(F), "zaktualizowane:", upd)
     train()
