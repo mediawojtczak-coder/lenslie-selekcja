@@ -1,0 +1,41 @@
+LENSLIE STYL – automatic exposure and white balance in your own style
+
+INSTALL (once, no Terminal)
+1. Lightroom Classic → File → Plug-in Manager → Add →
+   choose LenslieStyl.lrplugin (in this folder) → Done.
+2. On first use the plug-in downloads what it needs (about a minute,
+   shown in the activity bar, top left in Lightroom).
+   Don't move the “Lenslie Styl” folder later (if you do, add the plug-in again).
+
+FIRST LEARNING
+• On first start the plug-in lists the sessions in your catalog (newest first).
+  Tick 2–3 weddings edited the way you like → “Learn”. It learns in the background
+  and then honestly tells you how many photos it would get nearly right on a wedding it hasn't seen.
+• Later: Library → Plug-in Extras → “Lenslie Styl: Learn from finished weddings…”.
+
+WHERE TO FIND IT
+• Library → Plug-in Extras – all commands (also in File → Plug-in Extras).
+• File → Plug-in Manager → Lenslie Styl: status, how much it knows, hit rate per wedding,
+  language (Polish/English) and buttons “Check for update”, “Learn on export”,
+  “Guide”, “Send log” (if something goes wrong), “Open program folder”.
+• Activity bar (top left): shows when the plug-in works in the background.
+• Metadata panel (Library, right) → “Lenslie Styl” set: per photo “Matched …” / “Learned …”
+  and the adjustment (e.g. +0.35 EV, −220 K).
+
+NEW WEDDING
+1. Select all photos → Library → Plug-in Extras → “Lenslie Styl: Match selected photos…”.
+2. Choose your preset (remembered), skin, teeth, background and strength.
+3. You'll see a summary. Photos with big changes go to the
+   “Lenslie Styl – to review” collection. Undo: Edit → Undo.
+
+AFTER EDITING – JUST EXPORT
+• Add learning to your export preset once (the plug-in shows how after Lightroom starts):
+  1. File → Export, click your client export preset.
+  2. Bottom left, under “Post-Process Actions”, expand “Lenslie Styl”.
+  3. Select “Lenslie Styl: learn on export” → “Insert”.
+  4. Right-click the preset → “Update with Current Settings”.
+• From then on every export of a finished session teaches Lenslie Styl in the background.
+
+LEARNING WITHOUT EXPORT
+• Library → Plug-in Extras → “Lenslie Styl: I'm done editing – learn”
+  (whole open folder, no selection needed) or “Learn from selected photos”.

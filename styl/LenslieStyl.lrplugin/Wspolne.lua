@@ -3,6 +3,16 @@ local LrFileUtils = import 'LrFileUtils'
 local LrTasks = import 'LrTasks'
 
 local W = {}
+
+-- język okien: polski albo angielski (z języka systemu; można zmienić w Plug-in Manager)
+function W.lang()
+  local prefs = (import 'LrPrefs').prefsForPlugin()
+  if prefs.lang == 'pl' or prefs.lang == 'en' then return prefs.lang end
+  local ok, l = pcall(function() return (import 'LrLocalization').currentLanguage() end)
+  if prefs.langGuess then return prefs.langGuess end
+  return (ok and type(l) == 'string' and l:sub(1, 2) == 'pl') and 'pl' or 'en'
+end
+function W.t(pl, en) if W.lang() == 'en' then return en end return pl end
 W.home = LrPathUtils.getStandardFilePath('home')
 -- folder programu = folder, w którym leży ta wtyczka (można go przenieść w dowolne miejsce)
 W.app = LrPathUtils.parent(_PLUGIN.path)
@@ -14,8 +24,8 @@ W.tmp = LrPathUtils.child(W.app, 'tmp')
 function W.ensureUv()
   if LrFileUtils.exists(W.uv) then return true end
   local LrProgressScope = import 'LrProgressScope'
-  local p = LrProgressScope { title = 'Lenslie Styl – instaluję (jednorazowo)' }
-  p:setCaption('Pobieram składniki programu… (ok. minuty)')
+  local p = LrProgressScope { title = W.t('Lenslie Styl – instaluję (jednorazowo)', 'Lenslie Styl – installing (one time)') }
+  p:setCaption(W.t('Pobieram składniki programu… (ok. minuty)', 'Downloading components… (about a minute)'))
   LrTasks.pcall(function() p:setIndeterminate() end)
   if W.win then
     LrTasks.execute('powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/install.ps1 | iex"')
@@ -27,15 +37,39 @@ function W.ensureUv()
 end
 
 function W.ready()
-  if not LrFileUtils.exists(LrPathUtils.child(W.app, 'styl.py')) then return false, 'Wtyczka musi leżeć w folderze „Lenslie Styl” obok pliku styl.py.' end
-  if not W.ensureUv() then return false, 'Nie udało się zainstalować składników programu. Sprawdź połączenie z internetem i spróbuj ponownie.' end
+  if not LrFileUtils.exists(LrPathUtils.child(W.app, 'styl.py')) then return false, W.t('Wtyczka musi leżeć w folderze „Lenslie Styl” obok pliku styl.py.', 'The plug-in must stay in the “Lenslie Styl” folder next to styl.py.') end
+  if not W.ensureUv() then return false, W.t('Nie udało się zainstalować składników programu. Sprawdź połączenie z internetem i spróbuj ponownie.', 'Couldn\'t install the components. Check your internet connection and try again.') end
   LrFileUtils.createAllDirectories(W.tmp)
+  local prefs = (import 'LrPrefs').prefsForPlugin()
+  local mark = LrPathUtils.child(W.tmp, 'gotowe.txt')
+  if not LrFileUtils.exists(mark) then   -- pierwszy raz: uv pobiera Pythona i biblioteki (1–3 min) – pokaż postęp
+    local LrProgressScope = import 'LrProgressScope'
+    local p = LrProgressScope { title = W.t('Lenslie Styl – przygotowuję program (jednorazowo)', 'Lenslie Styl – setting up (one time)') }
+    p:setCaption(W.t('Pobieram składniki, 1–3 min…', 'Downloading components, 1–3 min…'))
+    LrTasks.pcall(function() p:setIndeterminate() end)
+    local okR, txt = W.run('jezyk')
+    p:done()
+    if not okR then return false, W.t('Nie udało się przygotować programu. Sprawdź internet i spróbuj ponownie (albo kliknij „Wyślij dziennik” w File → Plug-in Manager).', 'Setup failed. Check your internet connection and try again (or click “Send log” in File → Plug-in Manager).') end
+    local l = txt and txt:match('JEZYK|(%a%a)')
+    if l and not prefs.langGuess and not LrFileUtils.exists(LrPathUtils.child(W.app, 'dane.npz')) then prefs.langGuess = l end
+    local mf = io.open(mark, 'w') if mf then mf:write(os.date()) mf:close() end
+  end
+  if not prefs.langGuess then   -- raz: język systemu (Lightroom bywa po angielsku, a system po polsku)
+    if LrFileUtils.exists(LrPathUtils.child(W.app, 'dane.npz')) then prefs.langGuess = 'pl'
+    else
+      local _, txt = W.run('jezyk')
+      local l = txt and txt:match('JEZYK|(%a%a)')
+      if l then prefs.langGuess = l end
+    end
+  end
   return true
 end
 
 -- uruchamia styl.py; zwraca (ok, tekst z wyjścia)
 function W.run(args)
   LrFileUtils.createAllDirectories(W.tmp)
+  local lf = io.open(LrPathUtils.child(W.tmp, 'jezyk.txt'), 'w')   -- język odpowiedzi programu
+  if lf then lf:write(W.lang()) lf:close() end
   local out = LrPathUtils.child(W.tmp, 'wynik-' .. tostring(math.random(100000, 999999)) .. '.txt')
   local cmd = '"' .. W.uv .. '" run --quiet --script "' .. LrPathUtils.child(W.app, 'styl.py') .. '" ' .. args .. ' > "' .. out .. '" 2>&1'
   if W.win then cmd = '"' .. cmd .. '"' end   -- Windows (cmd.exe): całe polecenie w dodatkowym cudzysłowie
@@ -63,14 +97,14 @@ function W.update(force)
   local ver, plug, notes = txt:match('AKTUALIZACJA|([^|]*)|([01])|([^\n]*)')
   local LrDialogs = import 'LrDialogs'
   if not ver then
-    if force then LrDialogs.message('Lenslie Styl', 'Masz najnowszą wersję.', 'info') end
+    if force then LrDialogs.message('Lenslie Styl', W.t('Masz najnowszą wersję.', 'You have the latest version.'), 'info') end
     return false
   end
   if plug == '1' then
-    LrDialogs.message('Lenslie Styl zaktualizowane do wersji ' .. ver, notes .. '\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', 'info')
+    LrDialogs.message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl updated to version ') .. ver, notes .. W.t('\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', '\n\nThe new plug-in version is downloaded. Please restart Lightroom.'), 'info')
     return true
   end
-  LrDialogs.message('Lenslie Styl zaktualizowane do wersji ' .. ver, notes, 'info')
+  LrDialogs.message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl updated to version ') .. ver, notes, 'info')
   return false
 end
 
@@ -154,6 +188,7 @@ function W.mark(catalog, list)
 end
 
 function W.zdjec(n)
+  if W.lang() == 'en' then return n == 1 and '1 photo' or (n .. ' photos') end
   local d, s = n % 10, n % 100
   if n == 1 then return '1 zdjęcie' end
   if d >= 2 and d <= 4 and (s < 12 or s > 14) then return n .. ' zdjęcia' end
@@ -173,27 +208,27 @@ function W.learnPhotos(photos, label, show)
   local n, used = W.writeLearn(photos, file)
   W.writeExif(used)
   if n == 0 then
-    if show then LrDialogs.message('Lenslie Styl', 'Brak obrobionych zdjęć RAW do nauki w tym folderze.', 'info') end
+    if show then LrDialogs.message('Lenslie Styl', W.t('Brak obrobionych zdjęć RAW do nauki w tym folderze.', 'No edited RAW photos to learn from here.'), 'info') end
     return
   end
-  local p = LrProgressScope { title = 'Lenslie Styl – uczy się: ' .. label }
+  local p = LrProgressScope { title = W.t('Lenslie Styl – uczy się: ', 'Lenslie Styl – learning: ') .. label }
   local first = not LrFileUtils.exists(LrPathUtils.child(W.app, 'dino.onnx'))
-  p:setCaption('Uczę się na ' .. W.zdjec(n) .. ', ' .. W.czas(n) .. (first and ' (pierwszy raz pobieram też mózg AI, 88 MB)' or '') .. ' – możesz dalej pracować')
+  p:setCaption(W.t('Uczę się na ', 'Learning from ') .. W.zdjec(n) .. ', ' .. W.czas(n) .. (first and W.t(' (pierwszy raz pobieram też mózg AI, 88 MB)', ' (first time: also downloading the AI model, 88 MB)') or '') .. W.t(' – możesz dalej pracować', ' – keep working'))
   LrTasks.pcall(function() p:setIndeterminate() end)
   local okRun, txt = W.run('learn ' .. W.q(file))
   p:done()
   LrFileUtils.delete(file)
   if not okRun then
-    if show then LrDialogs.message('Lenslie Styl – błąd nauki', txt, 'critical') end
+    if show then LrDialogs.message(W.t('Lenslie Styl – błąd nauki', 'Lenslie Styl – learning error'), txt, 'critical') end
     return
   end
   local list = {}
-  for _, ph in ipairs(used) do list[#list + 1] = { photo = ph, stan = 'Nauczone ' .. today() } end
+  for _, ph in ipairs(used) do list[#list + 1] = { photo = ph, stan = W.t('Nauczone ', 'Learned ') .. today() } end
   W.mark(LrApplication.activeCatalog(), list)
   W.forgetPending(used)
-  local trafne = txt:match('prawie trafione[^:]*:%s*(%d+)%%')
-  LrTasks.pcall(LrDialogs.showBezel, 'Lenslie Styl nauczył się: ' .. W.zdjec(n) .. (trafne and (' · trafione na tej sesji: ' .. trafne .. '%') or ''), 5)
-  if show then W.summary('Nauka zakończona', label, txt) end
+  local trafne = txt:match('prawie trafione[^:]*:%s*(%d+)%%') or txt:match('nearly right[^:]*:%s*(%d+)%%')
+  LrTasks.pcall(LrDialogs.showBezel, W.t('Lenslie Styl nauczył się: ', 'Lenslie Styl learned: ') .. W.zdjec(n) .. (trafne and (W.t(' · trafione na tej sesji: ', ' · hit rate on this session: ') .. trafne .. '%') or ''), 5)
+  if show then W.summary(W.t('Nauka zakończona', 'Learning finished'), label, txt) end
 end
 
 -- Windows: dane EXIF z Lightrooma dla programu (podgląd wyciągnięty z RAW-a ich nie ma)
@@ -226,8 +261,8 @@ end
 -- szacowany czas (ok. 0,5 s na zdjęcie)
 function W.czas(n)
   local m = math.ceil(n * 0.5 / 60)
-  if m <= 1 then return 'ok. minuty' end
-  return 'ok. ' .. m .. ' min'
+  if m <= 1 then return W.t('ok. minuty', 'about a minute') end
+  return W.t('ok. ', 'about ') .. m .. ' min'
 end
 
 -- „Wyślij dziennik”: plik na Biurku + gotowy e-mail do pomocy (bez zdjęć – tylko zapis działania programu)
@@ -242,14 +277,14 @@ function W.sendLog()
   local desk = LrPathUtils.getStandardFilePath('desktop')
   local file = LrPathUtils.child(desk, 'Lenslie Styl – dziennik.txt')
   local f = io.open(file, 'w')
-  if not f then LrDialogs.message('Lenslie Styl', 'Nie mogę zapisać pliku na Biurku.', 'critical') return end
+  if not f then LrDialogs.message('Lenslie Styl', W.t('Nie mogę zapisać pliku na Biurku.', 'Can\'t save the file on the Desktop.'), 'critical') return end
   f:write('Lenslie Styl ', W.version(), '\n', 'Lightroom ', tostring(LrApplication.versionString and LrApplication.versionString() or ''), '\n',
     'System: ', (WIN_ENV and 'Windows' or 'macOS'), '\n', 'Program: ', ((stats or ''):gsub('%s+$', '')), '\n\n', log)
   f:close()
   LrShell.revealInShell(file)
   LrHttp.openUrlInBrowser('mailto:mediawojtczak@gmail.com?subject=' .. 'Lenslie%20Styl%20-%20problem' ..
     '&body=' .. 'Opisz%20kr%C3%B3tko%2C%20co%20si%C4%99%20sta%C5%82o%2C%20i%20do%C5%82%C4%85cz%20plik%20%E2%80%9ELenslie%20Styl%20%E2%80%93%20dziennik.txt%E2%80%9D%20z%20Biurka.')
-  LrDialogs.message('Lenslie Styl', 'Plik „Lenslie Styl – dziennik.txt” jest na Biurku (bez zdjęć, tylko zapis działania programu).\n\nOtworzył się e-mail do pomocy – dołącz ten plik i wyślij.', 'info')
+  LrDialogs.message('Lenslie Styl', W.t('Plik „Lenslie Styl – dziennik.txt” jest na Biurku (bez zdjęć, tylko zapis działania programu).\n\nOtworzył się e-mail do pomocy – dołącz ten plik i wyślij.', '“Lenslie Styl – log.txt” is on your Desktop (no photos, just a record of what the program did).\n\nAn email to support has opened – attach the file and send.'), 'info')
 end
 
 -- ładne podsumowanie (tekst z programu podzielony na linie)
@@ -260,7 +295,7 @@ function W.summary(title, label, txt)
   local rows = {}
   for line in (txt or ''):gmatch('[^\n]+') do
     line = line:gsub('^%s*•%s*', '•  ')
-    if line:match('^TRAFNO') or line:match('^Poprzednie') then
+    if line:match('^TRAFNO') or line:match('^Poprzednie') or line:match('^HIT RATE') or line:match('^Previous') then
       rows[#rows + 1] = f:static_text { title = line, font = '<system/bold>', width_in_chars = 56 }
     else
       rows[#rows + 1] = f:static_text { title = line, width_in_chars = 56, height_in_lines = (#line > 60) and 2 or 1 }

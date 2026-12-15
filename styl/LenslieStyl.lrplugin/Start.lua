@@ -1,3 +1,4 @@
+local W = require 'Wspolne'
 -- Uruchamia się razem z Lightroomem: przypomina o nauce na skończonych sesjach (bez okien, krótki komunikat)
 local LrTasks = import 'LrTasks'
 local LrDialogs = import 'LrDialogs'
@@ -8,6 +9,7 @@ LrTasks.startAsyncTask(function()
   LrTasks.sleep(20)
   local prefs = LrPrefs.prefsForPlugin()
   local Kr = require 'Kreator'
+  if Kr.needed() or not prefs.langGuess then require('Wspolne').ready() end
   if _PLUGIN.enabled and Kr.needed() and os.time() - (prefs.kreatorAt or 0) > 3 * 24 * 3600 then
     Kr.run()            -- nowy użytkownik: najpierw pierwsza nauka
   elseif _PLUGIN.enabled and not prefs.exportOn and os.time() >= (prefs.exportHelpAt or 0) then
@@ -25,7 +27,7 @@ LrTasks.startAsyncTask(function()
       if type(t) == 'number' and (not oldest or t < oldest) then oldest, name = t, label end
     end
     if not prefs.exportOn and oldest and os.time() - oldest > 6 * 3600 and #(prefs.pending or {}) > 0 then
-      pcall(LrDialogs.showBezel, 'Lenslie Styl: skończyłeś „' .. name .. '”? Biblioteka → Dodatki modułów zewnętrznych → „Skończyłem obróbkę – ucz się”', 8)
+      pcall(LrDialogs.showBezel, W.t('Lenslie Styl: skończyłeś „', 'Lenslie Styl: finished “') .. name .. W.t('”? Library → Plug-in Extras → „Lenslie Styl: I\'m done editing – learn”', '”? Library → Plug-in Extras → “I\'m done editing – learn”'), 8)
       shown = shown + 1
     end
     LrTasks.sleep(2 * 3600)

@@ -1,45 +1,43 @@
 LENSLIE STYL – automatyczna ekspozycja i balans bieli w Twoim stylu
+(Nazwy menu Lightrooma podaję po angielsku – tak jak w Lightroomie.)
 
 INSTALACJA (raz, bez Terminala)
-1. Lightroom Classic → Plik → Menedżer zewnętrznych modułów → Dodaj →
-   wybierz LenslieStyl.lrplugin (w tym folderze) → Gotowe.
+1. Lightroom Classic → File → Plug-in Manager → Add →
+   wybierz LenslieStyl.lrplugin (w tym folderze) → Done.
 2. Przy pierwszym użyciu wtyczka sama pobierze potrzebne składniki (ok. minuty,
    widać to na pasku aktywności w lewym górnym rogu Lightrooma).
    Folderu „Lenslie Styl” nie przenoś później (a jeśli przeniesiesz – dodaj wtyczkę jeszcze raz).
 
-PIERWSZA NAUKA (nowy użytkownik)
+PIERWSZA NAUKA
 • Przy pierwszym uruchomieniu wtyczka pokaże listę Twoich sesji z katalogu (najnowsze na górze).
   Zaznacz 2–3 wesela obrobione tak, jak lubisz → „Ucz się”. Program uczy się w tle
   i na koniec uczciwie powie, ile zdjęć trafiłby na weselu, którego nie widział.
-• Później: Biblioteka → Dodatki modułów zewnętrznych → „Naucz się z gotowych wesel…”.
+• Później: Library → Plug-in Extras → „Lenslie Styl: Learn from finished weddings…”.
 
 GDZIE JEST WTYCZKA W LIGHTROOMIE
-• Menu Biblioteka → Dodatki modułów zewnętrznych (Plug-in Extras) – wszystkie polecenia.
-  To samo jest też w menu Plik → Dodatki modułów zewnętrznych.
-• Menedżer zewnętrznych modułów → Lenslie Styl: stan, ile zdjęć zna program,
-  trafność na kolejnych weselach, przyciski „Sprawdź aktualizację”, „Nauka po eksporcie”, „Instrukcja”, „Wyślij dziennik” (gdy coś nie działa), „Otwórz folder”.
+• Library → Plug-in Extras – wszystkie polecenia (to samo w File → Plug-in Extras).
+• File → Plug-in Manager → Lenslie Styl: stan, ile zdjęć zna program, trafność na weselach,
+  język (polski/angielski) i przyciski „Sprawdź aktualizację”, „Nauka po eksporcie”,
+  „Instrukcja”, „Wyślij dziennik” (gdy coś nie działa), „Otwórz folder programu”.
 • Pasek aktywności (lewy górny róg): widać, gdy wtyczka pracuje w tle.
-• Panel Metadane (Biblioteka, po prawej) → wybierz zestaw „Lenslie Styl”:
-  przy każdym zdjęciu widać „Dopasowane …” / „Nauczone …” i poprawkę (np. +0,35 EV, −220 K).
+• Panel Metadata (Library, po prawej) → zestaw „Lenslie Styl”: przy każdym zdjęciu
+  „Dopasowane …” / „Nauczone …” i poprawka (np. +0,35 EV, −220 K).
 
 NOWE WESELE
-1. Zaznacz wszystkie zdjęcia → Biblioteka → Dodatki modułów zewnętrznych →
-   „Lenslie Styl: dopasuj zaznaczone zdjęcia…”.
+1. Zaznacz wszystkie zdjęcia → Library → Plug-in Extras → „Lenslie Styl: Match selected photos…”.
 2. Wybierz preset (program go zapamięta), skórę, zęby, tło, siłę dopasowania.
 3. Na koniec zobaczysz podsumowanie. Zdjęcia z dużą zmianą są w kolekcji
-   „Lenslie Styl – do sprawdzenia”. Cofnięcie: Edycja → Cofnij.
+   „Lenslie Styl – do sprawdzenia”. Cofnięcie: Edit → Undo.
 
 PO OBRÓBCE – PO PROSTU EKSPORTUJ
-• Raz ustaw naukę w presecie eksportu (wtyczka sama pokaże instrukcję po starcie Lightrooma;
-  można ją też otworzyć: Menedżer modułów → Lenslie Styl → „Nauka po eksporcie”):
-  1. Plik → Eksportuj, kliknij swój preset eksportu dla par.
-  2. Po lewej na dole, w „Akcje po eksporcie”, rozwiń „Lenslie Styl”.
-  3. Zaznacz „Lenslie Styl: ucz się po eksporcie” → „Wstaw”.
-  4. Prawy przycisk na preset → „Aktualizuj przy użyciu bieżących ustawień”.
-• Od tej pory każdy eksport gotowej sesji uczy program w tle (widać to na pasku aktywności).
+• Raz ustaw naukę w presecie eksportu (wtyczka sama pokaże instrukcję po starcie Lightrooma):
+  1. File → Export, kliknij swój preset eksportu dla par.
+  2. Po lewej na dole, w „Post-Process Actions”, rozwiń „Lenslie Styl”.
+  3. Zaznacz „Lenslie Styl: learn on export” → „Insert”.
+  4. Prawy przycisk na preset → „Update with Current Settings”.
+• Od tej pory każdy eksport gotowej sesji uczy program w tle.
   Przy pierwszym razie pojawi się komunikat „Nauka po eksporcie działa ✓”.
 
 NAUKA BEZ EKSPORTU (gdy chcesz)
-• Biblioteka → Dodatki modułów zewnętrznych → „Skończyłem obróbkę – ucz się”
-  (cały otwarty folder, bez zaznaczania) albo „ucz się z zaznaczonych zdjęć”.
-• Przy dopasowaniu kolejnej sesji program sam uczy się na poprzedniej.
+• Library → Plug-in Extras → „Lenslie Styl: I'm done editing – learn”
+  (cały otwarty folder, bez zaznaczania) albo „Learn from selected photos”.

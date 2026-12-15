@@ -17,6 +17,30 @@ try: sys.stdout.reconfigure(encoding="utf-8")   # Windows: polskie znaki w odpow
 except Exception: pass
 MAC = sys.platform == "darwin"
 
+def _lang():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmp", "jezyk.txt"), encoding="utf-8") as f:
+            return "en" if f.read().strip() == "en" else "pl"
+    except OSError:
+        return "pl"
+LANG = _lang()
+def T(pl, en): return en if LANG == "en" else pl
+
+def system_lang():
+    """Język systemu: pl albo en (Mac: ustawienia regionu, Windows/Linux: locale)."""
+    try:
+        if MAC:
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=5).stdout
+            first = out.replace("(", "").replace('"', "").split()[0] if out.strip() else ""
+        else:
+            import locale
+            first = (locale.getlocale()[0] or "") or os.environ.get("LANG", "")
+            if sys.platform == "win32" and not first:
+                import ctypes; first = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "")
+        return "pl" if first.lower().startswith("pl") or "polish" in first.lower() else "en"
+    except Exception:
+        return "pl"
+
 HOME = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HOME, "cache"); os.makedirs(CACHE, exist_ok=True)
 DATA = os.path.join(HOME, "dane.npz")
@@ -457,7 +481,8 @@ def learn(tsv):
     log("nauka – nowe zdjęcia:", len(F), "zaktualizowane:", upd)
     train()
     raport = measure(tsv)
-    print(f"Dodano {len(F)} zdjęć, zaktualizowano {upd}. Program zna teraz {len(d['Y'])} zdjęć z {len(set(d['S']))} sesji." + raport)
+    print(T(f"Dodano {len(F)} zdjęć, zaktualizowano {upd}. Program zna teraz {len(d['Y'])} zdjęć z {len(set(d['S']))} sesji.",
+            f"Added {len(F)} photos, updated {upd}. Lenslie Styl now knows {len(d['Y'])} photos from {len(set(d['S']))} sessions.") + raport)
 
 def ocena():
     """Uczciwa trafność: każda sesja sprawdzana modelem nauczonym BEZ niej. Wynik: OCENA|sesje|program%|preset%"""
@@ -506,11 +531,13 @@ def measure(tsv):
     nazwa = os.path.basename(os.path.dirname(sesja)) if os.path.basename(sesja).lower() in ("po selekcji", "do selekcji") else os.path.basename(sesja)
     with open(HIST, "a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%Y-%m-%d')}\t{nazwa}\t{len(de)}\t{bez:.0f}\t{ok:.0f}\t{de.mean():.2f}\t{dt.mean():.0f}\n")
-    out = (f"\n\nTRAFNOŚĆ NA TEJ SESJI ({len(de)} zdjęć):\n• bez Twoich zmian: {bez:.0f}%\n• prawie trafione (±0,25 EV i ±300 K): {ok:.0f}%\n"
-           f"• średnia Twoja poprawka: {de.mean():.2f} EV, {dt.mean():.0f} K")
+    out = T(f"\n\nTRAFNOŚĆ NA TEJ SESJI ({len(de)} zdjęć):\n• bez Twoich zmian: {bez:.0f}%\n• prawie trafione (±0,25 EV i ±300 K): {ok:.0f}%\n"
+            f"• średnia Twoja poprawka: {de.mean():.2f} EV, {dt.mean():.0f} K",
+            f"\n\nHIT RATE ON THIS SESSION ({len(de)} photos):\n• left unchanged by you: {bez:.0f}%\n• nearly right (±0.25 EV and ±300 K): {ok:.0f}%\n"
+            f"• your average correction: {de.mean():.2f} EV, {dt.mean():.0f} K")
     hist = read_tsv(HIST)
     if len(hist) > 1:
-        out += "\n\nPoprzednie sesje (prawie trafione): " + ", ".join(f"{h[1][:18]} {h[4]}%" for h in hist[-6:-1])
+        out += T("\n\nPoprzednie sesje (prawie trafione): ", "\n\nPrevious sessions (nearly right): ") + ", ".join(f"{h[1][:18]} {h[4]}%" for h in hist[-6:-1])
     return out
 
 REPO = os.environ.get("LS_STYL_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/styl/")
@@ -537,7 +564,8 @@ def update():
     if not changed: print("BEZ ZMIAN"); return
     plugin = any(n.startswith("LenslieStyl.lrplugin/") for _, _, n in changed)
     log("zaktualizowano do", info.get("version"), [n for _, _, n in changed])
-    print("AKTUALIZACJA|" + str(info.get("version", "")) + "|" + ("1" if plugin else "0") + "|" + info.get("notes", "").replace("\n", " / "))
+    notes = info.get("notes_en", info.get("notes", "")) if LANG == "en" else info.get("notes", "")
+    print("AKTUALIZACJA|" + str(info.get("version", "")) + "|" + ("1" if plugin else "0") + "|" + notes.replace("\n", " / "))
 
 if __name__ == "__main__":
     c = sys.argv[1] if len(sys.argv) > 1 else "stats"
@@ -556,8 +584,10 @@ if __name__ == "__main__":
         elif c == "train": train()
         elif c == "ocena": ocena()
         elif c == "ai": print("OK" if ensure_ai() else "BRAK")
+        elif c == "jezyk": print("JEZYK|" + system_lang())
         elif c == "update": update()
         else:
-            d = load_data(); print(f"Program zna {0 if d is None else len(d['Y'])} zdjęć z {0 if d is None else len(set(d['S']))} sesji." + (" Mózg AI: włączony." if ai_ok() else ""))
+            d = load_data(); n, ns = (0, 0) if d is None else (len(d["Y"]), len(set(d["S"])))
+            print(T(f"Program zna {n} zdjęć z {ns} sesji.", f"Knows {n} photos from {ns} sessions.") + (T(" Mózg AI: włączony.", " AI model: on.") if ai_ok() else ""))
     except Exception as e:
-        log("BŁĄD", c, repr(e)); print("BŁĄD:", e); sys.exit(1)
+        log("BŁĄD", c, repr(e)); print(T("BŁĄD:", "ERROR:"), e); sys.exit(1)

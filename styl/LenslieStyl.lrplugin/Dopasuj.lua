@@ -9,7 +9,7 @@ local LrView = import 'LrView'
 local LrPrefs = import 'LrPrefs'
 local W = require 'Wspolne'
 
-local KOLEKCJA = 'Lenslie Styl – do sprawdzenia'
+local KOLEKCJA = W.t('Lenslie Styl – do sprawdzenia', 'Lenslie Styl – to review')
 
 local function fmt(x, d) return string.format('%.' .. (d or 1) .. 'f', x):gsub('%.', ',') end
 
@@ -20,28 +20,28 @@ LrTasks.startAsyncTask(function()
     if W.update() then return end   -- nowa wersja wtyczki pobrana: najpierw restart Lightrooma
     local Kr = require 'Kreator'
     if Kr.needed() then
-      if LrDialogs.confirm('Lenslie Styl – najpierw poznajmy Twój styl',
-          'Program jeszcze nie zna Twojego stylu, więc dopasowałby zdjęcia na ślepo.\n\nWskaż 2–3 gotowe wesela – nauczy się na nich w kilka minut.',
-          'Wskaż gotowe wesela', 'Dopasuj mimo to') == 'ok' then
+      if LrDialogs.confirm(W.t('Lenslie Styl – najpierw poznajmy Twój styl', 'Lenslie Styl – let\'s learn your style first'),
+          W.t('Program jeszcze nie zna Twojego stylu, więc dopasowałby zdjęcia na ślepo.\n\nWskaż 2–3 gotowe wesela – nauczy się na nich w kilka minut.', 'Lenslie Styl doesn\'t know your style yet, so it would be guessing.\n\nPick 2–3 finished weddings – it will learn from them in a few minutes.'),
+          W.t('Wskaż gotowe wesela', 'Pick finished weddings'), W.t('Dopasuj mimo to', 'Match anyway')) == 'ok' then
         Kr.run() return
       end
     end
     local catalog = LrApplication.activeCatalog()
     local items = W.raws(catalog:getTargetPhotos())
-    if #items == 0 then LrDialogs.message('Lenslie Styl', 'Zaznacz zdjęcia RAW (pliki muszą być na podłączonym dysku).', 'info') return end
+    if #items == 0 then LrDialogs.message('Lenslie Styl', W.t('Zaznacz zdjęcia RAW (pliki muszą być na podłączonym dysku).', 'Select RAW photos (the files must be on a connected drive).'), 'info') return end
 
     -- automatyczna nauka na poprzednio dopasowanych sesjach (z Twoimi poprawkami)
     local learned = W.learnPending(catalog, items)
     local _, stats = W.run('stats')
-    if learned > 0 then stats = stats:gsub('%s+$', '') .. ' Uczę się w tle na ' .. learned .. ' zdjęciach z poprzedniej sesji.' end
+    if learned > 0 then stats = stats:gsub('%s+$', '') .. W.t(' Uczę się w tle na ', ' Learning in the background from ') .. learned .. W.t(' zdjęciach z poprzedniej sesji.', ' photos of the previous session.') end
     local sesja = W.sessionName(items[1].path)
 
     -- lista Twoich presetów
     local prefs = LrPrefs.prefsForPlugin()
-    local presetItems = { { title = '— bez presetu (już nałożony) —', value = '' } }
-    local skinItems = { { title = '— bez wygładzania —', value = '' } }
-    local teethItems = { { title = '— bez wybielania —', value = '' } }
-    local bgItems = { { title = '— bez zmian tła —', value = '' } }
+    local presetItems = { { title = W.t('— bez presetu (już nałożony) —', '— no preset (already applied) —'), value = '' } }
+    local skinItems = { { title = W.t('— bez wygładzania —', '— no skin smoothing —'), value = '' } }
+    local teethItems = { { title = W.t('— bez wybielania —', '— no teeth whitening —'), value = '' } }
+    local bgItems = { { title = W.t('— bez zmian tła —', '— no background change —'), value = '' } }
     for _, folder in ipairs(LrApplication.developPresetFolders()) do
       local fname = folder:getName()
       for _, pr in ipairs(folder:getDevelopPresets()) do
@@ -106,26 +106,26 @@ LrTasks.startAsyncTask(function()
         },
       },
       f:group_box {
-        title = 'Wygląd (raz dla wszystkich zdjęć)', fill_horizontal = 1,
+        title = W.t('Wygląd (raz dla wszystkich zdjęć)', 'Look (once for all photos)'), fill_horizontal = 1,
         f:row { lab 'Preset:', f:popup_menu { items = presetItems, value = bind 'preset', width_in_chars = 38 } },
-        f:row { lab 'Skóra:', f:popup_menu { items = skinItems, value = bind 'skin', width_in_chars = 38 } },
-        f:row { lab 'Zęby:', f:popup_menu { items = teethItems, value = bind 'teeth', width_in_chars = 38 } },
-        f:row { lab 'Tło:', f:popup_menu { items = bgItems, value = bind 'bg', width_in_chars = 38 } },
-        f:row { lab '', f:checkbox { title = 'Prostuj horyzont (Upright: Poziom)', value = bind 'upright' } },
+        f:row { lab(W.t('Skóra:', 'Skin:')), f:popup_menu { items = skinItems, value = bind 'skin', width_in_chars = 38 } },
+        f:row { lab(W.t('Zęby:', 'Teeth:')), f:popup_menu { items = teethItems, value = bind 'teeth', width_in_chars = 38 } },
+        f:row { lab(W.t('Tło:', 'Background:')), f:popup_menu { items = bgItems, value = bind 'bg', width_in_chars = 38 } },
+        f:row { lab '', f:checkbox { title = W.t('Prostuj horyzont (Upright: Poziom)', 'Straighten horizon (Upright: Level)'), value = bind 'upright' } },
       },
       f:group_box {
-        title = 'Dopasowanie do każdego zdjęcia (Twój styl)', fill_horizontal = 1,
-        f:row { lab 'Popraw:', f:checkbox { title = 'Ekspozycję', value = bind 'exp' }, f:checkbox { title = 'Balans bieli', value = bind 'wb' } },
+        title = W.t('Dopasowanie do każdego zdjęcia (Twój styl)', 'Per-photo match (your style)'), fill_horizontal = 1,
+        f:row { lab(W.t('Popraw:', 'Adjust:')), f:checkbox { title = W.t('Ekspozycję', 'Exposure'), value = bind 'exp' }, f:checkbox { title = W.t('Balans bieli', 'White balance'), value = bind 'wb' } },
         f:row {
-          lab 'Siła:',
+          lab(W.t('Siła:', 'Strength:')),
           f:slider { value = bind 'sila', min = 0, max = 100, integral = true, width_in_chars = 26 },
           f:static_text { title = bind { key = 'sila', transform = function(v) return string.format('%d%%', v) end }, width_in_chars = 5 },
         },
-        f:row { lab '', f:checkbox { title = 'Duże zmiany dodaj do kolekcji „do sprawdzenia”', value = bind 'flag' } },
+        f:row { lab '', f:checkbox { title = W.t('Duże zmiany dodaj do kolekcji „do sprawdzenia”', 'Add big changes to the “to review” collection'), value = bind 'flag' } },
       },
-      f:static_text { title = 'Skórę, zęby i tło Lightroom wykrywa sam. Wszystko cofniesz przez Edycja → Cofnij.', font = '<system/small>', width_in_chars = 60 },
+      f:static_text { title = W.t('Skórę, zęby i tło Lightroom wykrywa sam. Wszystko cofniesz przez Edit → Undo.', 'Lightroom finds skin, teeth and background itself. Undo everything with Edit → Undo.'), font = '<system/small>', width_in_chars = 60 },
     }
-    local res = LrDialogs.presentModalDialog { title = 'Lenslie Styl', contents = view, actionVerb = 'Dopasuj ' .. #items .. ' zdjęć', cancelVerb = 'Anuluj' }
+    local res = LrDialogs.presentModalDialog { title = 'Lenslie Styl', contents = view, actionVerb = W.t('Dopasuj ', 'Match ') .. W.zdjec(#items), cancelVerb = W.t('Anuluj', 'Cancel') }
     if res ~= 'ok' then return end
     prefs.preset = props.preset
     prefs.skin = props.skin
@@ -134,9 +134,9 @@ LrTasks.startAsyncTask(function()
     prefs.upright = props.upright
     local sila = props.sila / 100
 
-    local progress = LrProgressScope { title = 'Lenslie Styl – dopasowuję ' .. #items .. ' zdjęć', functionContext = context }
+    local progress = LrProgressScope { title = W.t('Lenslie Styl – dopasowuję ', 'Lenslie Styl – matching ') .. W.zdjec(#items), functionContext = context }
     progress:setCancelable(true)
-    progress:setCaption('Preset, skóra, zęby, tło, prostowanie… (' .. #items .. ' zdjęć)')
+    progress:setCaption(W.t('Preset, skóra, zęby, tło, prostowanie… (', 'Preset, skin, teeth, background, straightening… (') .. W.zdjec(#items) .. ')')
     -- 1) nałożenie presetu
     if props.preset ~= '' then
       local preset = LrApplication.developPresetByUuid(props.preset)
@@ -146,7 +146,7 @@ LrTasks.startAsyncTask(function()
         end, { timeout = 300 })
       end
     end
-    progress:setCaption('Wygładzanie skóry…')
+    progress:setCaption(W.t('Wygładzanie skóry…', 'Smoothing skin…'))
     -- 2) wygładzanie skóry (preset adaptacyjny – Lightroom sam wykrywa osoby)
     if props.skin ~= '' then
       local sp = LrApplication.developPresetByUuid(props.skin)
@@ -156,7 +156,7 @@ LrTasks.startAsyncTask(function()
         end, { timeout = 300 })
       end
     end
-    progress:setCaption('Wybielanie zębów…')
+    progress:setCaption(W.t('Wybielanie zębów…', 'Whitening teeth…'))
     -- 2b) wybielanie zębów (preset adaptacyjny)
     if props.teeth ~= '' then
       local tp = LrApplication.developPresetByUuid(props.teeth)
@@ -166,7 +166,7 @@ LrTasks.startAsyncTask(function()
         end, { timeout = 300 })
       end
     end
-    progress:setCaption('Maska tła…')
+    progress:setCaption(W.t('Maska tła…', 'Background mask…'))
     -- 2c) tło (preset z maską „Wybierz tło” – Lightroom sam oddziela osoby od tła)
     if props.bg ~= '' then
       local bp = LrApplication.developPresetByUuid(props.bg)
@@ -176,15 +176,15 @@ LrTasks.startAsyncTask(function()
         end, { timeout = 300 })
       end
     end
-    progress:setCaption('Prostowanie kadru…')
+    progress:setCaption(W.t('Prostowanie kadru…', 'Straightening…'))
     -- 3) prostowanie kadru: Upright „Poziom” (tylko horyzont, bez prostowania pionów – ludzie się nie wyciągają)
     if props.upright then
       catalog:withWriteAccessDo('Lenslie Styl: prostowanie', function()
         for _, it in ipairs(items) do it.photo:applyDevelopSettings({ PerspectiveUpright = 3, CropConstrainToWarp = 1 }, 'Lenslie Styl: prostowanie') end
       end, { timeout = 300 })
     end
-    if not props.exp and not props.wb then progress:done() LrDialogs.message('Lenslie Styl', 'Gotowe.', 'info') return end
-    progress:setCaption('Analizuję zdjęcia…')
+    if not props.exp and not props.wb then progress:done() LrDialogs.message('Lenslie Styl', W.t('Gotowe.', 'Done.'), 'info') return end
+    progress:setCaption(W.t('Analizuję zdjęcia…', 'Analysing photos…'))
 
 
     local n = #items
@@ -196,16 +196,16 @@ LrTasks.startAsyncTask(function()
       fp:close()
       W.run('prep ' .. W.q(LrPathUtils.child(W.tmp, 'partia.tsv')))
       progress:setPortionComplete(math.min(i + 24, n), n)
-      progress:setCaption('Analizuję zdjęcia: ' .. math.min(i + 24, n) .. ' / ' .. n .. ' (' .. math.floor(100 * math.min(i + 24, n) / n) .. '%)')
+      progress:setCaption(W.t('Analizuję zdjęcia: ', 'Analysing photos: ') .. math.min(i + 24, n) .. ' / ' .. n .. ' (' .. math.floor(100 * math.min(i + 24, n) / n) .. '%)')
     end
     local list = LrPathUtils.child(W.tmp, 'lista.tsv')
     local fl = io.open(list, 'w')
     for _, it in ipairs(items) do fl:write(it.path, '\n') end
     fl:close()
     local outp = LrPathUtils.child(W.tmp, 'poprawki.tsv')
-    progress:setCaption('Liczę poprawki…')
+    progress:setCaption(W.t('Liczę poprawki…', 'Calculating adjustments…'))
     local okRun, txt = W.run('predict ' .. W.q(list) .. ' ' .. W.q(outp))
-    if not okRun then LrDialogs.message('Lenslie Styl – błąd', txt, 'critical') return end
+    if not okRun then LrDialogs.message(W.t('Lenslie Styl – błąd', 'Lenslie Styl – error'), txt, 'critical') return end
 
     local delta = {}
     for line in io.lines(outp) do
@@ -261,11 +261,11 @@ LrTasks.startAsyncTask(function()
         local z = {}
         if props.exp then z[#z + 1] = (d.e >= 0 and '+' or '') .. fmt(d.e, 2) .. ' EV' end
         if props.wb then z[#z + 1] = (d.t >= 0 and '+' or '') .. math.floor(d.t + 0.5) .. ' K' end
-        marks[#marks + 1] = { photo = it.photo, stan = 'Dopasowane ' .. os.date('%d.%m.%Y'), zmiana = table.concat(z, ', ') }
+        marks[#marks + 1] = { photo = it.photo, stan = W.t('Dopasowane ', 'Matched ') .. os.date('%d.%m.%Y'), zmiana = table.concat(z, ', ') }
       end
     end
     W.mark(catalog, marks)
-    pcall(function() LrDialogs.showBezel('Lenslie Styl: dopasowano ' .. done .. ' zdjęć', 3) end)
+    pcall(function() LrDialogs.showBezel(W.t('Lenslie Styl: dopasowano ', 'Lenslie Styl: matched ') .. W.zdjec(done), 3) end)
 
     -- podsumowanie w kafelkach
     local f2 = LrView.osFactory()
@@ -279,26 +279,26 @@ LrTasks.startAsyncTask(function()
     for i = math.max(1, #hist - 3), #hist do last[#last + 1] = hist[i] end
     local rows = {
       f2:row {
-        tile('Ekspozycja', props.exp and (fmt(emin) .. ' … +' .. fmt(emax)) or '–', 'EV'),
-        tile('Balans bieli', props.wb and (math.floor(tmin) .. ' … +' .. math.floor(tmax)) or '–', 'K'),
-        tile('Do sprawdzenia', tostring(coll and #flagged or 0), 'zdjęć'),
-        tile('Poprzednie wesela', #last > 0 and table.concat(last, ' · ') or '–', 'trafione'),
+        tile(W.t('Ekspozycja', 'Exposure'), props.exp and (fmt(emin) .. ' … +' .. fmt(emax)) or '–', 'EV'),
+        tile(W.t('Balans bieli', 'White balance'), props.wb and (math.floor(tmin) .. ' … +' .. math.floor(tmax)) or '–', 'K'),
+        tile(W.t('Do sprawdzenia', 'To review'), tostring(coll and #flagged or 0), W.t('zdjęć', 'photos')),
+        tile(W.t('Poprzednie wesela', 'Previous weddings'), #last > 0 and table.concat(last, ' · ') or '–', W.t('trafione', 'hit rate')),
       },
     }
     if props.skin ~= '' or props.teeth ~= '' or props.bg ~= '' then
-      rows[#rows + 1] = f2:static_text { title = 'Maski AI (skóra, zęby, tło): w Bibliotece zaznacz całą sesję (Cmd+A) i wybierz Zdjęcie → Ustawienia programistyczne → Aktualizuj ustawienia SI (Option+Cmd+U).', width_in_chars = 64, height_in_lines = 2 }
+      rows[#rows + 1] = f2:static_text { title = W.t('Maski AI (skóra, zęby, tło): w Library zaznacz całą sesję (Cmd+A) i wybierz Photo → Develop Settings → Update AI Settings (Option+Cmd+U).', 'AI masks (skin, teeth, background): in Library select the whole session (Cmd+A) and choose Photo → Develop Settings → Update AI Settings (Option+Cmd+U).'), width_in_chars = 64, height_in_lines = 2 }
     end
-    rows[#rows + 1] = f2:static_text { title = prefs.exportOn and 'Po obróbce po prostu wyeksportuj sesję – program nauczy się sam.' or 'Po obróbce wyeksportuj sesję. Żeby eksport uczył program, ustaw raz naukę w presecie eksportu (Menedżer modułów → Lenslie Styl → „Nauka po eksporcie”).', width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
+    rows[#rows + 1] = f2:static_text { title = prefs.exportOn and W.t('Po obróbce po prostu wyeksportuj sesję – program nauczy się sam.', 'After editing just export the session – Lenslie Styl will learn by itself.') or W.t('Po obróbce wyeksportuj sesję. Żeby eksport uczył program, ustaw raz naukę w presecie eksportu (File → Plug-in Manager → Lenslie Styl → „Nauka po eksporcie”).', 'After editing, export the session. To learn on export, add learning to your export preset once (File → Plug-in Manager → Lenslie Styl → “Learn on export”).'), width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
     local view2 = f2:column {
       spacing = f2:control_spacing(),
       f2:row {
         spacing = f2:label_spacing(),
         f2:picture { value = _PLUGIN:resourceId('logo.png') },
-        f2:column { f2:static_text { title = 'Dopasowano ' .. done .. ' z ' .. n .. ' zdjęć', font = '<system/bold>' }, f2:static_text { title = sesja } },
+        f2:column { f2:static_text { title = W.t('Dopasowano ', 'Matched ') .. done .. W.t(' z ', ' of ') .. W.zdjec(n), font = '<system/bold>' }, f2:static_text { title = sesja } },
       },
       f2:column(rows),
     }
-    local r = LrDialogs.presentModalDialog { title = 'Lenslie Styl – gotowe', contents = view2, actionVerb = coll and 'Pokaż do sprawdzenia' or 'OK', cancelVerb = coll and 'Zamknij' or '< exclude >' }
+    local r = LrDialogs.presentModalDialog { title = W.t('Lenslie Styl – gotowe', 'Lenslie Styl – done'), contents = view2, actionVerb = coll and W.t('Pokaż do sprawdzenia', 'Show photos to review') or 'OK', cancelVerb = coll and W.t('Zamknij', 'Close') or '< exclude >' }
     if coll and r == 'ok' then catalog:setActiveSources { coll } end
   end)
 end)

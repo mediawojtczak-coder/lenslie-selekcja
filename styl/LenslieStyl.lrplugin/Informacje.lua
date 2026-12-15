@@ -13,7 +13,7 @@ local function history()
     local d, name, n, bez, ok = line:match('^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)')
     if name then rows[#rows + 1] = name .. ' – ' .. ok .. '%' end
   end
-  if #rows == 0 then return 'Pojawi się po pierwszej nauczonej sesji.' end
+  if #rows == 0 then return W.t('Pojawi się po pierwszej nauczonej sesji.', 'Appears after the first learned session.') end
   local last = {}
   for i = math.max(1, #rows - 4), #rows do last[#last + 1] = rows[i] end
   return table.concat(last, '   ·   ')
@@ -21,17 +21,20 @@ end
 
 return {
   sectionsForTopOfDialog = function(f, props)
-    props.stan = 'Sprawdzam…'
+    props.stan = W.t('Sprawdzam…', 'Checking…')
     props.wiedza = '…'
     props.historia = history()
     LrTasks.startAsyncTask(function()
       local uv = LrFileUtils.exists(W.uv)
       local okRun, txt = false, ''
       if uv then okRun, txt = W.run('stats') end
-      props.stan = uv and (okRun and '● Wszystko gotowe' or '● Program nie odpowiada – zobacz log.txt') or '● Składniki zainstalują się przy pierwszym użyciu'
+      props.stan = uv and (okRun and W.t('● Wszystko gotowe', '● All set') or W.t('● Program nie odpowiada – zobacz log.txt', '● Not responding – click “Send log”')) or W.t('● Składniki zainstalują się przy pierwszym użyciu', '● Components will install on first use')
       props.wiedza = okRun and (txt:gsub('%s+$', '')) or '–'
     end)
     local bind = LrView.bind
+    local LrPrefs = import 'LrPrefs'
+    props.lang = LrPrefs.prefsForPlugin().lang or 'auto'
+    props:addObserver('lang', function(_, _, v) LrPrefs.prefsForPlugin().lang = (v ~= 'auto') and v or nil end)
     return {
       {
         title = 'Lenslie Styl',
@@ -45,18 +48,23 @@ return {
           },
         },
         f:separator { fill_horizontal = 1 },
-        f:row { f:static_text { title = 'Program zna:', alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'wiedza', width_in_chars = 50, height_in_lines = 2 } },
-        f:row { f:static_text { title = 'Nauka po eksporcie:', alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = (import 'LrPrefs').prefsForPlugin().exportOn and '✓ działa' or 'nie ustawiona – kliknij „Nauka po eksporcie”', width_in_chars = 50 } },
-        f:row { f:static_text { title = 'Trafność na weselach:', alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'historia', width_in_chars = 50, height_in_lines = 2 } },
+        f:row { f:static_text { title = W.t('Program zna:', 'Knows:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'wiedza', width_in_chars = 50, height_in_lines = 2 } },
+        f:row { f:static_text { title = W.t('Nauka po eksporcie:', 'Learn on export:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = (import 'LrPrefs').prefsForPlugin().exportOn and W.t('✓ działa', '✓ on') or W.t('nie ustawiona – kliknij „Nauka po eksporcie”', 'not set – click “Learn on export”'), width_in_chars = 50 } },
+        f:row { f:static_text { title = W.t('Trafność na weselach:', 'Hit rate per wedding:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'historia', width_in_chars = 50, height_in_lines = 2 } },
         f:row {
-          f:push_button { title = 'Sprawdź aktualizację', action = function() LrTasks.startAsyncTask(function() W.update(true) end) end },
-          f:push_button { title = 'Nauka po eksporcie', action = function() LrTasks.startAsyncTask(function() require('Eksport').show(true) end) end },
-          f:push_button { title = 'Instrukcja', action = function()
-            local file = LrPathUtils.child(W.app, 'INSTRUKCJA.txt')
+          f:static_text { title = W.t('Język:', 'Language:'), alignment = 'right', width = LrView.share 'lab' },
+          f:popup_menu { value = bind 'lang', items = { { title = W.t('jak system', 'system'), value = 'auto' }, { title = 'Polski', value = 'pl' }, { title = 'English', value = 'en' } } },
+          f:static_text { title = W.t('(okna zmienią się od następnego otwarcia)', '(applies to the next window you open)'), font = '<system/small>' },
+        },
+        f:row {
+          f:push_button { title = W.t('Sprawdź aktualizację', 'Check for update'), action = function() LrTasks.startAsyncTask(function() W.update(true) end) end },
+          f:push_button { title = W.t('Nauka po eksporcie', 'Learn on export'), action = function() LrTasks.startAsyncTask(function() require('Eksport').show(true) end) end },
+          f:push_button { title = W.t('Instrukcja', 'Guide'), action = function()
+            local file = LrPathUtils.child(W.app, W.t('INSTRUKCJA.txt', 'INSTRUCTIONS.txt'))
             if W.win then LrShell.openFilesInApp({ file }, 'C:\\Windows\\notepad.exe') else LrShell.openFilesInApp({ file }, '/System/Applications/TextEdit.app') end
           end },
-          f:push_button { title = 'Wyślij dziennik', action = function() LrTasks.startAsyncTask(function() W.sendLog() end) end },
-          f:push_button { title = 'Otwórz folder programu', action = function() LrShell.revealInShell(LrPathUtils.child(W.app, 'styl.py')) end },
+          f:push_button { title = W.t('Wyślij dziennik', 'Send log'), action = function() LrTasks.startAsyncTask(function() W.sendLog() end) end },
+          f:push_button { title = W.t('Otwórz folder programu', 'Open program folder'), action = function() LrShell.revealInShell(LrPathUtils.child(W.app, 'styl.py')) end },
         },
       },
     }

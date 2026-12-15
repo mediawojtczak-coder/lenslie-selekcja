@@ -17,7 +17,7 @@ return {
       local prefs = (import 'LrPrefs').prefsForPlugin()
       if not prefs.exportOn then
         prefs.exportOn = true
-        pcall((import 'LrDialogs').showBezel, 'Lenslie Styl: nauka po eksporcie działa ✓', 4)
+        pcall((import 'LrDialogs').showBezel, W.t('Lenslie Styl: nauka po eksporcie działa ✓', 'Lenslie Styl: learning on export works ✓'), 4)
       end
       local label = W.sessionName(photos[1]:getRawMetadata('path') or '')
       W.learnInBackground(photos, label)

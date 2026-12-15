@@ -38,11 +38,11 @@ function K.run()
     local ok, why = W.ready()
     if not ok then LrDialogs.message('Lenslie Styl', why, 'critical') return end
     local catalog = LrApplication.activeCatalog()
-    local scan = LrProgressScope { title = 'Lenslie Styl – szukam sesji w katalogu', functionContext = context }
+    local scan = LrProgressScope { title = W.t('Lenslie Styl – szukam sesji w katalogu', 'Lenslie Styl – finding sessions in your catalog'), functionContext = context }
     local list = folders(catalog)
     scan:done()
     if #list == 0 then
-      LrDialogs.message('Lenslie Styl', 'Nie znalazłem w katalogu folderów z co najmniej 80 zdjęciami. Zaimportuj gotową sesję i spróbuj ponownie.', 'info')
+      LrDialogs.message('Lenslie Styl', W.t('Nie znalazłem w katalogu folderów z co najmniej 80 zdjęciami. Zaimportuj gotową sesję i spróbuj ponownie.', 'No folders with at least 80 photos found in the catalog. Import a finished session and try again.'), 'info')
       return
     end
     local f = LrView.osFactory()
@@ -55,7 +55,7 @@ function K.run()
       local parent = it.t > 0 and LrDate.timeToUserFormat(it.t, '%d.%m.%Y') or (it.path:match('([^/\\]+)[/\\][^/\\]+$') or '')
       rows[#rows + 1] = f:row {
         f:checkbox { value = LrView.bind('c' .. i), title = it.name, width_in_chars = 34 },
-        f:static_text { title = it.n .. ' zdjęć', width_in_chars = 9, font = '<system/small>' },
+        f:static_text { title = W.zdjec(it.n), width_in_chars = 9, font = '<system/small>' },
         f:static_text { title = parent, font = '<system/small>', width_in_chars = 18 },
       }
     end
@@ -65,27 +65,27 @@ function K.run()
         spacing = f:label_spacing(),
         f:picture { value = _PLUGIN:resourceId('logo.png') },
         f:column {
-          f:static_text { title = 'Naucz program swojego stylu', font = '<system/bold>' },
-          f:static_text { title = 'Zaznacz 2–3 wesela, które masz już obrobione tak, jak lubisz. Najlepiej najnowsze.', width_in_chars = 62 },
+          f:static_text { title = W.t('Naucz program swojego stylu', 'Teach Lenslie Styl your style'), font = '<system/bold>' },
+          f:static_text { title = W.t('Zaznacz 2–3 wesela, które masz już obrobione tak, jak lubisz. Najlepiej najnowsze.', 'Tick 2–3 weddings you\'ve already edited the way you like. Recent ones work best.'), width_in_chars = 62 },
         },
       },
       f:scrolled_view { width = 560, height = 300, horizontal_scroller = false, f:column(rows) },
-      f:static_text { title = 'Program uczy się w tle (ok. 0,5 s na zdjęcie) – możesz w tym czasie pracować. Zdjęcia nieobrobione pomija.', font = '<system/small>', width_in_chars = 70, height_in_lines = 2 },
+      f:static_text { title = W.t('Program uczy się w tle (ok. 0,5 s na zdjęcie) – możesz w tym czasie pracować. Zdjęcia nieobrobione pomija.', 'It learns in the background (about 0.5 s per photo) – you can keep working. Unedited photos are skipped.'), font = '<system/small>', width_in_chars = 70, height_in_lines = 2 },
     }
-    local r = LrDialogs.presentModalDialog { title = 'Lenslie Styl – pierwsza nauka', contents = view, actionVerb = 'Ucz się', cancelVerb = 'Później' }
+    local r = LrDialogs.presentModalDialog { title = W.t('Lenslie Styl – pierwsza nauka', 'Lenslie Styl – first learning'), contents = view, actionVerb = W.t('Ucz się', 'Learn'), cancelVerb = W.t('Później', 'Later') }
     local prefs = LrPrefs.prefsForPlugin()
     prefs.kreatorAt = os.time()
     if r ~= 'ok' then return end
     local chosen = {}
     for i = 1, math.min(#list, 150) do if props['c' .. i] then chosen[#chosen + 1] = list[i] end end
-    if #chosen == 0 then LrDialogs.message('Lenslie Styl', 'Nie zaznaczyłeś żadnego wesela.', 'info') return end
+    if #chosen == 0 then LrDialogs.message('Lenslie Styl', W.t('Nie zaznaczyłeś żadnego wesela.', 'No wedding selected.'), 'info') return end
     local total = 0
     for _, it in ipairs(chosen) do total = total + it.n end
-    pcall(LrDialogs.showBezel, 'Lenslie Styl: uczę się na ' .. W.zdjec(total) .. ', ' .. W.czas(total), 4)
+    pcall(LrDialogs.showBezel, W.t('Lenslie Styl: uczę się na ', 'Lenslie Styl: learning from ') .. W.zdjec(total) .. ', ' .. W.czas(total), 4)
     total = 0
     for k, it in ipairs(chosen) do
       local photos = it.folder:getPhotos(false)
-      pcall(LrDialogs.showBezel, 'Lenslie Styl uczy się: ' .. it.name .. ' (' .. k .. ' z ' .. #chosen .. ')', 3)
+      pcall(LrDialogs.showBezel, W.t('Lenslie Styl uczy się: ', 'Lenslie Styl is learning: ') .. it.name .. ' (' .. k .. W.t(' z ', ' of ') .. #chosen .. ')', 3)
       W.learnPhotos(photos, it.name, false)
       total = total + #photos
     end
@@ -95,12 +95,12 @@ function K.run()
     local _, stats = W.run('stats')
     local msg = (stats or ''):gsub('%s+$', '') .. '\n\n'
     if sesje and tonumber(sesje) >= 2 and tonumber(prog) > 0 then
-      msg = msg .. 'Sprawdziłem się uczciwie: na weselu, którego nie widziałem, prawie bez poprawek trafiłbym ' .. prog .. '% zdjęć (sam preset: ' .. preset .. '%).\n\n'
+      msg = msg .. W.t('Sprawdziłem się uczciwie: na weselu, którego nie widziałem, prawie bez poprawek trafiłbym ', 'Honest check: on a wedding it hadn\'t seen, it would get this share of photos nearly right: ') .. prog .. W.t('% zdjęć (sam preset: ', '% (preset alone: ') .. preset .. '%).\n\n'
     else
-      msg = msg .. 'Dodaj jeszcze jedno wesele – wtedy pokażę, ile trafiam.\n\n'
+      msg = msg .. W.t('Dodaj jeszcze jedno wesele – wtedy pokażę, ile trafiam.\n\n', 'Add one more wedding and it will show you its hit rate.\n\n')
     end
-    msg = msg .. 'Teraz: zaznacz zdjęcia nowej sesji → Biblioteka → Dodatki modułów zewnętrznych → „Dopasuj zaznaczone zdjęcia…”. Z każdym wyeksportowanym weselem będę trafiał lepiej.'
-    LrDialogs.message('Lenslie Styl – nauczony', msg, 'info')
+    msg = msg .. W.t('Teraz: zaznacz zdjęcia nowej sesji → Library → Plug-in Extras → „Lenslie Styl: Match selected photos…”. Z każdym wyeksportowanym weselem program będzie trafiał lepiej.', 'Next: select a new session → Library → Plug-in Extras → “Lenslie Styl: Match selected photos…”. Every exported wedding makes it better.')
+    LrDialogs.message(W.t('Lenslie Styl – nauczony', 'Lenslie Styl – trained'), msg, 'info')
   end)
 end
 
