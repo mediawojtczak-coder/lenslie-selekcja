@@ -1,0 +1,2 @@
+dino.onnx – DINOv2 ViT-S/14 (Meta AI), licencja Apache 2.0: https://github.com/facebookresearch/dinov2
+Wyeksportowany do ONNX; wyjście: 768 liczb (token CLS + średnia z fragmentów obrazu).
