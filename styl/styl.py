@@ -195,6 +195,15 @@ def extra(path):
     v = np.array(wb_raw(path) + sk[1:] + [1.0 if sk[0] > 0 else 0.0], dtype=np.float64)
     np.save(fp, v); return v
 
+def camera_id(path):
+    """Model i numer seryjny korpusu (z EXIF podglądu) – żeby odróżnić Twoje aparaty."""
+    try:
+        j = preview(path)
+        e = Image.open(j).getexif(); ex = e.get_ifd(0x8769)
+        return (str(e.get(0x0110, "")).strip() + "|" + str(ex.get(0xA431, "")).strip()).strip("|")
+    except Exception:
+        return ""
+
 def center_nan(A, S):
     """Odejmuje medianę sesji (pomija brakujące wartości)."""
     A = A.copy()
@@ -227,7 +236,22 @@ def load_data():
     if "Z" not in d or len(d["Z"]) != len(d["Y"]):   # pozostałe suwaki (zbierane od wersji 1.8.2)
         Z0 = d["Z"] if "Z" in d else np.zeros((0, len(EXTRA)))
         d["Z"] = np.vstack([Z0, np.full((len(d["Y"]) - len(Z0), len(EXTRA)), np.nan)])[:len(d["Y"])]
+    n = len(d["Y"])
+    if "C" not in d or len(d["C"]) != n:   # aparat (od 1.8.3)
+        C0 = d["C"].tolist() if "C" in d else []
+        d["C"] = np.array((C0 + [""] * n)[:n], dtype=object)
+    if "A" not in d or len(d["A"]) != n:   # co ustawił program przed Twoimi poprawkami (od 1.8.3)
+        A0 = d["A"] if "A" in d else np.zeros((0, len(KEYS)))
+        d["A"] = np.vstack([A0, np.full((n - len(A0), len(KEYS)), np.nan)])[:n]
     return d
+
+def applied_map():
+    out = {}
+    if os.path.exists(APPLIED):
+        for r in read_tsv(APPLIED):
+            try: out[r[0]] = [float(r[1]), float(r[2])]
+            except (ValueError, IndexError): pass
+    return out
 
 def extra_vals(r):
     """Pozostałe suwaki z wiersza nauki (kolumny po temperaturze); brakujące = NaN."""
@@ -321,10 +345,11 @@ def predict(lst, out):
 
 def learn(tsv):
     """Wiersz: ścieżka \t sesja \t Exposure2012 \t Temperature \t Tint"""
-    d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object), "X": np.zeros((0, NX)), "Z": np.zeros((0, len(EXTRA)))}
+    d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object), "X": np.zeros((0, NX)), "Z": np.zeros((0, len(EXTRA))),
+                         "C": np.array([], dtype=object), "A": np.zeros((0, len(KEYS)))}
     if ai_ok() and len(d["Y"]): d = ensure_E(d)
     known = {k: i for i, k in enumerate(d["K"].tolist())}; F, Y, S, K, EN, XN, ZN = [], [], [], [], [], [], []; upd = 0
-    zupd = False
+    zupd = False; CN, AN = [], []; apm = applied_map()
     for r in read_tsv(tsv):
         p, s = r[0], r[1]
         try: y = [float(x) for x in r[2:2 + len(KEYS)]]
@@ -335,6 +360,8 @@ def learn(tsv):
             if not np.allclose(d["Y"][i], y): d["Y"][i] = y; upd += 1
             z = extra_vals(r)
             if not np.isnan(z).all() and not np.array_equal(np.nan_to_num(d["Z"][i], nan=-999), np.nan_to_num(z, nan=-999)): d["Z"][i] = z; zupd = True
+            if p in apm and np.isnan(d["A"][i]).all(): d["A"][i] = apm[p]; zupd = True
+            if not d["C"][i]: d["C"][i] = camera_id(p); zupd = True
             continue
         v = feat(p)
         if v is None: continue
@@ -343,7 +370,7 @@ def learn(tsv):
             try: e = emb(p)
             except Exception: e = None
         F.append(v); Y.append(y); S.append(s); K.append(k); EN.append(e if e is not None else np.full(768, np.nan, np.float32))
-        XN.append(extra(p)); ZN.append(extra_vals(r))
+        XN.append(extra(p)); ZN.append(extra_vals(r)); CN.append(camera_id(p)); AN.append(apm.get(p, [np.nan] * len(KEYS)))
     if F or upd or zupd:
         F0 = d["F"] if d["F"].size else np.zeros((0, len(F[0])))
         if F:
@@ -351,7 +378,8 @@ def learn(tsv):
             d = {"F": np.vstack([F0, F]), "Y": np.vstack([d["Y"], Y]), "S": np.concatenate([d["S"], np.array(S, dtype=object)]),
                  "K": np.concatenate([d["K"], np.array(K, dtype=object)]), "E": np.vstack([E0, np.array(EN, np.float32)]),
                  "X": np.vstack([d["X"] if "X" in d else np.full((len(d["Y"]), NX), np.nan), np.array(XN)]),
-                 "Z": np.vstack([d["Z"], np.array(ZN)])}
+                 "Z": np.vstack([d["Z"], np.array(ZN)]),
+                 "C": np.concatenate([d["C"], np.array(CN, dtype=object)]), "A": np.vstack([d["A"], np.array(AN, dtype=float)])}
         np.savez(DATA, **d)
     log("nauka – nowe zdjęcia:", len(F), "zaktualizowane:", upd)
     train()

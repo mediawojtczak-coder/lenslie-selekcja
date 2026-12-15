@@ -1,13 +1,13 @@
 {
- "version": "1.8.2",
- "notes": "Przy nauce program zapisuje teraz wszystkie Twoje suwaki (odcień, kolory HSL, światła, cienie, biele, czernie, kontrast, jaskrawość). Na razie nadal ustawia tylko ekspozycję i balans bieli – resztę włączymy, gdy test pokaże, że trafia lepiej niż preset.",
+ "version": "1.8.3",
+ "notes": "Przy nauce program zapisuje też, którym aparatem zrobiono zdjęcie i jaką poprawkę dał sam, zanim ją zmieniłeś. Po kilku nowych weselach sprawdzimy, czy dzięki temu trafia lepiej.",
  "files": {
-  "styl.py": "070bb9a31dcb1337ed69036efad3d9fc2ce1488adf19ee102506a458d03aeebd",
+  "styl.py": "33dd6316587b61634e7da9c9530ffb115ff224a3871e7a73fb18b73400daa19d",
   "INSTRUKCJA.txt": "60654171fba316560f49178efc1fdee82fe06c2f11e9be1b9eb4723943c10897",
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "LenslieStyl.lrplugin/Dopasuj.lua": "76dde6e7ce03918fe1e20812369c08b0110141ef7516c8859a0742de408317ed",
   "LenslieStyl.lrplugin/Eksport.lua": "a67d898e9167985dc88ad829e9801a7986ceefe38c1bd3bfac476a5e28bfa137",
-  "LenslieStyl.lrplugin/Info.lua": "07f64ae0e065587ab836a6483716672b9af8fd3e2df496cbe9f5e1c381030807",
+  "LenslieStyl.lrplugin/Info.lua": "44456d128edb674fb1c097d0690775e5d52f8cfb0fd2a0da8be469c3af4e8b42",
   "LenslieStyl.lrplugin/Informacje.lua": "6c756c986c829a27fd1da95335c76bdccd63c0452cbd21408eb84f004e3b874c",
   "LenslieStyl.lrplugin/Koniec.lua": "913972fdcb96eeeece1855671bacad8717662a5ba56779e5ab7c398e04a5d2dd",
   "LenslieStyl.lrplugin/Metadane.lua": "be93a166d2a2e8ecdd82032b4abf97d64ec55cf42f46fda679d1cf747147bd90",
