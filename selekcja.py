@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.26"
+VERSION = "0.27"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -821,6 +821,8 @@ class Session:
         while not self.stopped:   # uczy się w trakcie selekcji
             time.sleep(15)
             if self.ai_dirty >= 250 and ai_on(): self.ai_learn()
+            try: self.send_stats()
+            except Exception as e: log("statystyki", repr(e))
 
     def ai_classes(self, p, idx):
         """Najlepsze zdjęcia (tyle, ile zwykle wybiera fotograf) = wybór AI, potem pas „do sprawdzenia”, reszta = odrzut AI."""
@@ -880,6 +882,21 @@ class Session:
             log("AI nauka", (self.ai_model or {}).get("n", 0), "decyzji,", len(files), "sesji,", self.ai_stats)
         except Exception as e: log("AI nauka błąd", repr(e))
         finally: self.ai_busy = False
+
+    def send_stats(self, force=False):
+        """Statystyki sesji do panelu (same liczby: ile zdjęć, ile wybranych, zgodność AI). Bez zdjęć i nazw plików."""
+        if os.environ.get("LS_NO_LICENSE"): return
+        lic = lic_load().get("license")
+        if not lic: return
+        seen = len(self.seen)
+        if not force and (seen - getattr(self, "st_seen", 0) < 50 or time.time() - getattr(self, "st_t", 0) < 900): return
+        m = self.ai_model or {}; own = "users" not in m
+        p = {"s": self.key, "total": len(self.files), "seen": seen, "picks": sum(1 for l in self.label if l in PICK_LABELS),
+             "agree": self.ai_stats.get("agree"), "recall": self.ai_stats.get("recall"), "ai_on": ai_on(),
+             "ai_n": m.get("n", 0) if own else 0, "ai_sessions": m.get("sessions", 0) if own else 0,
+             "base_users": m.get("users") or m.get("base_users") or 0, "share": ai_share() is True, "exported": bool(force)}
+        code, _ = server("/api/stats", p, timeout=10, license=lic)
+        if code == 200: self.st_seen, self.st_t = seen, time.time()
 
     def ai_info(self):
         m = self.ai_model or {}
@@ -1025,7 +1042,12 @@ def export(sess, dest, who, src_disk=""):
                      "zrodlo": fs(sess.folder), "dysk_zrodla": src_disk, "czas": round(sess.work), "bledy": len(bad)})
         atomic_write(HISTORY, json.dumps(h, ensure_ascii=False, indent=1))
         log("eksport", dest, len(idx), "zdjęć, błędów", len(bad))
-        if ai_on() and len(sess.ai_feat) >= len(sess.files): threading.Thread(target=sess.ai_learn, kwargs={"force": True}, daemon=True).start()
+        def after_export():
+            try:
+                if ai_on() and len(sess.ai_feat) >= len(sess.files): sess.ai_learn(force=True)
+                sess.send_stats(force=True)
+            except Exception as e: log("po eksporcie", repr(e))
+        threading.Thread(target=after_export, daemon=True).start()
     except Exception as e:
         EXPORT["error"] = str(e); log("eksport BŁĄD", repr(e))
     EXPORT["running"] = False
