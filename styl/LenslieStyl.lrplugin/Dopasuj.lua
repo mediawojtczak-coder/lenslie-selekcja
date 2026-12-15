@@ -279,7 +279,7 @@ LrTasks.startAsyncTask(function()
     if props.skin ~= '' or props.teeth ~= '' or props.bg ~= '' then
       rows[#rows + 1] = f2:static_text { title = 'Maski AI (skóra, zęby, tło): w Bibliotece zaznacz całą sesję (Cmd+A) i wybierz Zdjęcie → Ustawienia programistyczne → Aktualizuj ustawienia SI (Option+Cmd+U).', width_in_chars = 64, height_in_lines = 2 }
     end
-    rows[#rows + 1] = f2:static_text { title = 'Po obróbce kliknij Biblioteka → Dodatki modułów zewnętrznych → „Skończyłem obróbkę – ucz się”. Bez zaznaczania.', width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
+    rows[#rows + 1] = f2:static_text { title = prefs.exportOn and 'Po obróbce po prostu wyeksportuj sesję – program nauczy się sam.' or 'Po obróbce wyeksportuj sesję. Żeby eksport uczył program, ustaw raz naukę w presecie eksportu (Menedżer modułów → Lenslie Styl → „Nauka po eksporcie”).', width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
     local view2 = f2:column {
       spacing = f2:control_spacing(),
       f2:row {

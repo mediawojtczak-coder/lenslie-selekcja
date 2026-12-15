@@ -23,15 +23,17 @@ NOWE WESELE
 3. Na koniec zobaczysz podsumowanie. Zdjęcia z dużą zmianą są w kolekcji
    „Lenslie Styl – do sprawdzenia”. Cofnięcie: Edycja → Cofnij.
 
-PO OBRÓBCE – JEDNO KLIKNIĘCIE
-• Biblioteka → Dodatki modułów zewnętrznych → „Skończyłem obróbkę – ucz się”.
-  Nic nie zaznaczasz: program bierze cały otwarty folder (albo kolekcję), pomija
-  nieruszone zdjęcia i uczy się w tle. Możesz dalej pracować. Na koniec pokaże,
-  ile trafił na tym weselu.
-• Jeśli zapomnisz – wtyczka przypomni po kilku godzinach.
+PO OBRÓBCE – PO PROSTU EKSPORTUJ
+• Raz ustaw naukę w presecie eksportu (wtyczka sama pokaże instrukcję po starcie Lightrooma;
+  można ją też otworzyć: Menedżer modułów → Lenslie Styl → „Nauka po eksporcie”):
+  1. Plik → Eksportuj, kliknij swój preset eksportu dla par.
+  2. Po lewej na dole, w „Akcje po eksporcie”, rozwiń „Lenslie Styl”.
+  3. Zaznacz „Lenslie Styl: ucz się po eksporcie” → „Wstaw”.
+  4. Prawy przycisk na preset → „Aktualizuj przy użyciu bieżących ustawień”.
+• Od tej pory każdy eksport gotowej sesji uczy program w tle (widać to na pasku aktywności).
+  Przy pierwszym razie pojawi się komunikat „Nauka po eksporcie działa ✓”.
 
-NAUKA – AUTOMATYCZNIE (dodatkowo)
-• Przy eksporcie: w oknie eksportu po lewej, w „Akcje po eksporcie”, dodaj
-  „Lenslie Styl: ucz się po eksporcie” (raz, potem zapisz jako swój preset eksportu).
+NAUKA BEZ EKSPORTU (gdy chcesz)
+• Biblioteka → Dodatki modułów zewnętrznych → „Skończyłem obróbkę – ucz się”
+  (cały otwarty folder, bez zaznaczania) albo „ucz się z zaznaczonych zdjęć”.
 • Przy dopasowaniu kolejnej sesji program sam uczy się na poprzedniej.
-• Tylko część zdjęć: zaznacz je i wybierz „Lenslie Styl: ucz się z zaznaczonych zdjęć”.

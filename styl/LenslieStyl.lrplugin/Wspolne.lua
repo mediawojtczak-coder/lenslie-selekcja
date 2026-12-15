@@ -137,6 +137,13 @@ function W.mark(catalog, list)
   end)
 end
 
+function W.zdjec(n)
+  local d, s = n % 10, n % 100
+  if n == 1 then return '1 zdjęcie' end
+  if d >= 2 and d <= 4 and (s < 12 or s > 14) then return n .. ' zdjęcia' end
+  return n .. ' zdjęć'
+end
+
 local function today() return os.date('%d.%m.%Y') end
 
 -- nauka w tle, widoczna na pasku aktywności Lightrooma; na koniec komunikat i (gdy show) podsumowanie
@@ -167,7 +174,7 @@ function W.learnPhotos(photos, label, show)
   W.mark(LrApplication.activeCatalog(), list)
   W.forgetPending(used)
   local trafne = txt:match('prawie trafione[^:]*:%s*(%d+)%%')
-  LrTasks.pcall(LrDialogs.showBezel, 'Lenslie Styl nauczył się ' .. n .. ' zdjęć' .. (trafne and (' · trafione na tej sesji: ' .. trafne .. '%') or ''), 5)
+  LrTasks.pcall(LrDialogs.showBezel, 'Lenslie Styl nauczył się: ' .. W.zdjec(n) .. (trafne and (' · trafione na tej sesji: ' .. trafne .. '%') or ''), 5)
   if show then W.summary('Nauka zakończona', label, txt) end
 end
 

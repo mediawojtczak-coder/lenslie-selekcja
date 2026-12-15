@@ -13,6 +13,14 @@ return {
         renditionToSatisfy:renditionIsDone(false, pathOrMessage)
       end
     end
-    if #photos > 0 then W.learnInBackground(photos, 'eksport') end
+    if #photos > 0 then
+      local prefs = (import 'LrPrefs').prefsForPlugin()
+      if not prefs.exportOn then
+        prefs.exportOn = true
+        pcall((import 'LrDialogs').showBezel, 'Lenslie Styl: nauka po eksporcie działa ✓', 4)
+      end
+      local label = W.sessionName(photos[1]:getRawMetadata('path') or '')
+      W.learnInBackground(photos, label)
+    end
   end,
 }

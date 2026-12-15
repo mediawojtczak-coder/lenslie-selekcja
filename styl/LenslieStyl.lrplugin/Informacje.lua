@@ -46,9 +46,11 @@ return {
         },
         f:separator { fill_horizontal = 1 },
         f:row { f:static_text { title = 'Program zna:', alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'wiedza', width_in_chars = 50, height_in_lines = 2 } },
+        f:row { f:static_text { title = 'Nauka po eksporcie:', alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = (import 'LrPrefs').prefsForPlugin().exportOn and '✓ działa' or 'nie ustawiona – kliknij „Nauka po eksporcie”', width_in_chars = 50 } },
         f:row { f:static_text { title = 'Trafność na weselach:', alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'historia', width_in_chars = 50, height_in_lines = 2 } },
         f:row {
           f:push_button { title = 'Sprawdź aktualizację', action = function() LrTasks.startAsyncTask(function() W.update(true) end) end },
+          f:push_button { title = 'Nauka po eksporcie', action = function() LrTasks.startAsyncTask(function() require('Eksport').show(true) end) end },
           f:push_button { title = 'Instrukcja', action = function() LrShell.openFilesInApp({ LrPathUtils.child(W.app, 'INSTRUKCJA.txt') }, '/System/Applications/TextEdit.app') end },
           f:push_button { title = 'Otwórz folder programu', action = function() LrShell.revealInShell(LrPathUtils.child(W.app, 'styl.py')) end },
         },
