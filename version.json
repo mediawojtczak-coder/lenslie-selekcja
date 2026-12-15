@@ -1,9 +1,9 @@
 {
- "version": "0.29",
+ "version": "0.30",
  "files": {
-  "selekcja.py": "2e77c2457b56d0bfcff771afdc708fa7ba1995cf73f3179aac2d7b794c83e601",
+  "selekcja.py": "61b1c93187facd2fc12f5dd5d9326a7b2fcd25a7b56c79b44ed005d45030ba25",
   "selekcja.html": "9a2040ceab99609295d56ac0cd3429d9c14846b94df844d0718cf64d090e20b9"
  },
- "notes": "Pobieranie modułu AI z paskiem postępu i tylko gotowe paczki (bez długiego kompilowania na starszych Macach). Procenty przy układaniu, podglądach i analizie AI. Aktualizacje pobierają się same w tle i włączają przy następnym uruchomieniu albo podczas bezczynności.",
- "notes_en": "AI module download with a progress indicator, prebuilt packages only (no long compiling on older Macs). Percentages for sorting, previews and AI analysis. Updates now download automatically in the background and start on next launch or while idle."
+ "notes": "Pewniejsze pobieranie modułu AI: zawieszone pobieranie program sam przerywa i ponawia, a stare, wiszące procesy już go nie blokują.",
+ "notes_en": "More reliable AI module download: a stalled download is stopped and retried automatically, and leftover stuck processes no longer block it."
 }

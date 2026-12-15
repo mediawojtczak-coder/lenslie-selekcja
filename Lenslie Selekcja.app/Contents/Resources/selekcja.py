@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.29"
+VERSION = "0.30"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -445,36 +445,53 @@ def _dir_mb(d):
             except OSError: pass
     return t / 1e6
 
+STALL_S = 180
+
 def ai_install():
     """Moduł AI (numpy + OpenCV) dociąga się w tle – program działa od razu, bez czekania.
-    Tylko gotowe paczki (bez kompilowania), z postępem liczonym po rozmiarze pobranych plików."""
+    Tylko gotowe paczki (bez kompilowania), z postępem liczonym po rozmiarze pobranych plików.
+    Każda próba pobiera do własnego folderu tymczasowego (stary, zawieszony proces nie blokuje nowego),
+    a gdy przez 3 min nic nie przybywa – zamyka proces i próbuje jeszcze raz."""
     if AI_STATE.get("installing") or AI_STATE.get("install_failed"): return
     AI_STATE.update(installing=True, pct=0, mb=0)
-    cache = os.path.join(AI_DIR, "uv-pobieranie")
+    uv = _uv(); est = _ai_est_mb(); last_err = "brak uv"
+    os.makedirs(AI_DIR, exist_ok=True)
     try:
-        uv = _uv()
-        if not uv: raise RuntimeError("brak uv")
-        os.makedirs(AI_LIB, exist_ok=True)
-        shutil.rmtree(cache, ignore_errors=True)
-        est = _ai_est_mb()
-        flags = 0x08000000 if sys.platform == "win32" else 0   # Windows: bez okna konsoli
-        pr = subprocess.Popen([uv, "pip", "install", "--quiet", "--python", sys.executable, "--target", AI_LIB, "--cache-dir", cache,
-                               "--link-mode", "copy", "--only-binary", ":all:"] + AI_PKGS,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags)
-        t0 = time.time()
-        while pr.poll() is None:
-            time.sleep(1)
-            mb = _dir_mb(cache); AI_STATE["mb"] = round(mb); AI_STATE["pct"] = min(99, int(100 * mb / est))
-            if time.time() - t0 > 1800: pr.kill(); raise RuntimeError("za długo (30 min)")
-        out = pr.stdout.read() if pr.stdout else ""
-        if pr.returncode != 0: raise RuntimeError(out[-400:])
-        AI_STATE["pct"] = 100
-        log("AI: moduł zainstalowany", f"{round(time.time() - t0)} s")
-    except Exception as e:
-        AI_STATE["install_failed"] = True; log("AI: nie udało się pobrać modułu", repr(e))
+        for attempt in range(2):
+            if not uv: break
+            tag = f"{os.getpid()}-{attempt}"
+            cache = os.path.join(AI_DIR, "uv-pobieranie-" + tag); tmp = AI_LIB + ".nowy-" + tag
+            for d in (cache, tmp): shutil.rmtree(d, ignore_errors=True)
+            flags = 0x08000000 if sys.platform == "win32" else 0   # Windows: bez okna konsoli
+            pr = subprocess.Popen([uv, "pip", "install", "--quiet", "--python", sys.executable, "--target", tmp, "--cache-dir", cache,
+                                   "--link-mode", "copy", "--only-binary", ":all:"] + AI_PKGS,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags)
+            t0 = tlast = time.time(); mlast = -1
+            try:
+                while pr.poll() is None:
+                    time.sleep(1)
+                    mb = _dir_mb(cache) + _dir_mb(tmp) / 4
+                    if mb > mlast + 0.05: mlast, tlast = mb, time.time()
+                    AI_STATE["mb"] = round(mb); AI_STATE["pct"] = min(99, int(100 * mb / est))
+                    if time.time() - tlast > STALL_S: raise RuntimeError("brak postępu przez 3 min")
+                    if time.time() - t0 > 1800: raise RuntimeError("za długo (30 min)")
+                out = pr.stdout.read() if pr.stdout else ""
+                if pr.returncode != 0: raise RuntimeError(out[-400:])
+                shutil.rmtree(AI_LIB, ignore_errors=True); os.replace(tmp, AI_LIB)
+                AI_STATE["pct"] = 100
+                log("AI: moduł zainstalowany", f"{round(time.time() - t0)} s")
+                return
+            except Exception as e:
+                last_err = repr(e); log("AI: próba pobrania", attempt + 1, last_err)
+                if pr.poll() is None:
+                    try: pr.kill()
+                    except Exception: pass
+            finally:
+                for d in (cache, tmp): shutil.rmtree(d, ignore_errors=True)
+            AI_STATE.update(pct=0, mb=0)
+        AI_STATE["install_failed"] = True; log("AI: nie udało się pobrać modułu", last_err)
     finally:
         AI_STATE["installing"] = False
-        shutil.rmtree(cache, ignore_errors=True)
 
 def ai_libs():
     if "np" not in _LIBS:
