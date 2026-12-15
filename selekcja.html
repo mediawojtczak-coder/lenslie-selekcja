@@ -158,7 +158,7 @@ document.addEventListener('click',e=>{if(e.target&&e.target.id==='newvb'){api('/
 let pollT=null;
 async function poll(){clearTimeout(pollT);let r;try{r=await api('/api/progress');}catch(e){pollT=setTimeout(poll,4000);return;}const a=[];
   if(!r.ready)a.push(`${L('Układam według czasu','Sorting by time')} ${r.meta} / ${r.total}`);if(r.previews<r.total)a.push(`${L('Podglądy','Previews')} ${r.previews} / ${r.total}`);
-  const ai=r.ai;if(ai&&ai.on&&r.ready&&ai.done<ai.total)a.push(`${L('Analiza AI','AI analysis')} ${ai.done} / ${ai.total}`);
+  const ai=r.ai;if(ai&&ai.on&&ai.installing)a.push(L('Pobieram moduł AI w tle (jednorazowo)…','Downloading the AI module in the background (one time)…'));else if(ai&&ai.on&&r.ready&&ai.done<ai.total)a.push(`${L('Analiza AI','AI analysis')} ${ai.done} / ${ai.total}`);
   $('#cPrev').textContent=a.join(' · ');$('#cPrev').style.display=a.length?'':'none';
   if(wasReady===false&&r.ready){const name=P[cur].n;S=await api('/api/state');P=S.photos;byI={};P.forEach((p,k)=>byI[p.i]=k);cur=userMoved?Math.max(0,P.findIndex(p=>p.n===name)):0;show();toast(L('Zdjęcia ułożone według czasu','Photos sorted by time'));aiVer=(S.ai||{}).ver;}
   else if(ai&&ai.ver!==aiVer&&P.length){aiVer=ai.ver;aiRefresh();}

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11,<3.14"
-# dependencies = ["pillow", "numpy", "opencv-python-headless>=4.8,<6", "pywebview; sys_platform == 'darwin' or sys_platform == 'win32'"]
+# dependencies = ["pillow", "pywebview; sys_platform == 'darwin' or sys_platform == 'win32'"]
 # ///
 """Lenslie Selekcja – szybki program do selekcji zdjęć ślubnych.
 
@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.27"
+VERSION = "0.28"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -405,14 +405,45 @@ _TL = threading.local()
 
 def ai_on(): return settings().get("ai", True) is not False
 
+AI_PKGS = ["numpy", "opencv-python-headless>=4.8,<6"]
+AI_LIB = os.path.join(AI_DIR, f"lib-py{sys.version_info[0]}{sys.version_info[1]}")
+_LIBS = {}
+
+def _uv():
+    for p in (os.environ.get("UV"), shutil.which("uv"), os.path.expanduser("~/.local/bin/uv"), os.path.expanduser("~/.local/bin/uv.exe"),
+              os.path.join(os.environ.get("USERPROFILE", ""), ".local", "bin", "uv.exe")):
+        if p and os.path.exists(p): return p
+    return None
+
+def ai_install():
+    """Moduł AI (numpy + OpenCV) dociąga się w tle – program działa od razu, bez czekania."""
+    if AI_STATE.get("installing") or AI_STATE.get("install_failed"): return
+    AI_STATE["installing"] = True
+    try:
+        uv = _uv()
+        if not uv: raise RuntimeError("brak uv")
+        os.makedirs(AI_LIB, exist_ok=True)
+        flags = 0x08000000 if sys.platform == "win32" else 0   # Windows: bez okna konsoli
+        r = subprocess.run([uv, "pip", "install", "--quiet", "--python", sys.executable, "--target", AI_LIB] + AI_PKGS,
+                           capture_output=True, text=True, timeout=1800, creationflags=flags)
+        if r.returncode != 0: raise RuntimeError((r.stderr or r.stdout)[-400:])
+        log("AI: moduł zainstalowany")
+    except Exception as e:
+        AI_STATE["install_failed"] = True; log("AI: nie udało się pobrać modułu", repr(e))
+    finally:
+        AI_STATE["installing"] = False
+
 def ai_libs():
-    if "ok" not in _TL.__dict__:
+    if "np" not in _LIBS:
+        if os.path.isdir(AI_LIB) and AI_LIB not in sys.path: sys.path.insert(0, AI_LIB)
         try:
+            import importlib; importlib.invalidate_caches()
             import numpy, cv2
-            cv2.setNumThreads(1); _TL.np, _TL.cv2, _TL.ok = numpy, cv2, True
+            cv2.setNumThreads(1); _LIBS["np"], _LIBS["cv2"] = numpy, cv2
         except Exception as e:
-            _TL.ok = False; log("AI: brak bibliotek", repr(e))
-    return (_TL.np, _TL.cv2) if _TL.ok else (None, None)
+            if not AI_STATE.get("logged"): AI_STATE["logged"] = True; log("AI: brak modułu", repr(e))
+            return None, None
+    return _LIBS["np"], _LIBS["cv2"]
 
 def yunet_path():
     """Wykrywacz twarzy YuNet (OpenCV Zoo, licencja MIT). Plik w programie albo pobierany raz z repozytorium programu."""
@@ -782,7 +813,16 @@ class Session:
         if getattr(self, "ai_running", False): return
         self.ai_running = True
         np, cv2 = ai_libs()
-        if np is None: return
+        if np is None:
+            if os.environ.get("LS_NO_AI_INSTALL"): self.ai_running = False; return
+            threading.Thread(target=ai_install, daemon=True).start()
+            for _ in range(3600):
+                time.sleep(1)
+                if self.stopped: self.ai_running = False; return
+                if not AI_STATE.get("installing") and _ in range(3, 3600):
+                    np, cv2 = ai_libs()
+                    if np is not None or AI_STATE.get("install_failed"): break
+            if np is None: self.ai_running = False; return
         self.ai_model = ai_load_model()
         if not self.ai_model:
             try: self.ai_model = ai_base()
@@ -901,7 +941,7 @@ class Session:
     def ai_info(self):
         m = self.ai_model or {}
         own = m.get("sessions") is not None and "users" not in m
-        return {"on": ai_on(), "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
+        return {"on": ai_on(), "installing": bool(AI_STATE.get("installing")), "failed": bool(AI_STATE.get("install_failed")) and "np" not in _LIBS, "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
                 "sessions": m.get("sessions", 0) if own else 0, "ratio": round(100 * m["ratio"]) if m.get("ratio") else None,
                 "share": ai_share(), "base_users": m.get("users") or m.get("base_users") or 0,
                 "ask": ai_share() is None and bool(ai_sample_files()), **self.ai_stats}

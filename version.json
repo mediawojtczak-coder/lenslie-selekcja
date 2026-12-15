@@ -1,9 +1,9 @@
 {
- "version": "0.27",
+ "version": "0.28",
  "files": {
-  "selekcja.py": "6ee65437b6fd87681867587d31773d86eaebd0fc49d3d04b7b910fc3209b7fd3",
-  "selekcja.html": "1b83135c49944ddac2255656804ad62ee2df6806bed8bab6dc49a878cac93370"
+  "selekcja.py": "f8d69e63a91c0a01c37b63ec0b061febf52be8857abfd38b88dd4fe1a1419eb7",
+  "selekcja.html": "bfc24f8ab087755febb4d8511dfaf46f2d9a26d17933f624d22b4c027f106bbf"
  },
- "notes": "Drobne usprawnienia: program przesyła statystyki sesji (liczbę zdjęć i zgodność podpowiedzi AI, bez zdjęć i nazw plików), dzięki którym możemy szybciej ulepszać AI.",
- "notes_en": "Small improvements: the app sends session statistics (number of photos and how often AI suggestions matched, no photos or file names) so we can improve the AI faster."
+ "notes": "Szybszy start: program otwiera się od razu, a moduł AI pobiera się w tle (jednorazowo). Jeśli pobranie się nie uda, program działa normalnie, tylko bez podpowiedzi AI.",
+ "notes_en": "Faster start: the app opens right away and the AI module downloads in the background (one time). If the download fails, the app works normally, just without AI suggestions."
 }
