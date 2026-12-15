@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.32"
+VERSION = "0.33"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -409,11 +409,25 @@ AI_DIR = os.path.join(SUPPORT, "ai")
 AI_MODEL = os.path.join(AI_DIR, "model.json")
 AI_FV = 1                                   # wersja cech – zmiana = nowe liczenie
 YUNET_SHA = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
-AI_NAMES = ["z_shmax", "z_sh", "z_shp75", "lum_dev", "hi", "lo", "con", "sat", "face", "nf", "farea", "z_fsh",
-            "eyes", "eyes_min", "eyec", "front", "g_rank", "g_rel", "g_best", "g_size", "dup", "iso", "exp", "fnum", "fl"]
+AI_NAMES1 = ["z_shmax", "z_sh", "z_shp75", "lum_dev", "hi", "lo", "con", "sat", "face", "nf", "farea", "z_fsh",
+             "eyes", "eyes_min", "eyec", "front", "g_rank", "g_rel", "g_best", "g_size", "dup", "iso", "exp", "fnum", "fl"]
+# treść zdjęcia (model CLIP od LAION, licencja MIT – działa na tym komputerze, zdjęcia nigdzie nie wychodzą):
+# podobieństwo zdjęcia do opisów słownych, np. „uśmiech”, „ważny moment”, „zamknięte oczy”, „zasłonięty widok”
+AI_CONCEPTS = ["smile", "emotion", "beauty", "compos", "eyesclosed", "awkward", "blocked", "accident", "couple", "bride",
+               "moment", "kiss", "detail", "group", "dance", "venue", "blur"]
+AI_CNAMES = ["c_" + c for c in AI_CONCEPTS] + ["c_ok", "c_grel"]
+AI_NAMES = AI_NAMES1 + AI_CNAMES
+AI_CV = 1                                   # wersja modelu treści – zmiana = nowe liczenie
+CLIP_URL = os.environ.get("LS_CLIP_URL") or "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/ai-tresc/ai-tresc/"
+CLIP_FILES = {"clip-b32-q8.onnx": ("0800139ea094ea0c7e8205f5e43408ba932fed69efa18bf559efbd9a9cff5b37", 88598105),
+              "pojecia.json": ("441941271103178f6e4e22390ff91d0ad697acc10e82ff3109d707a79ab3f6de", 81990)}
 # start bez danych: proste reguły fotografa (ostre, dobrze naświetlone, otwarte oczy, najlepsze w serii)
 AI_PRIOR = {"z_shmax": 0.9, "z_sh": 0.4, "z_fsh": 0.7, "eyes": 0.9, "eyes_min": 0.5, "front": 0.3, "g_rank": 1.2, "g_best": 0.8,
-            "g_rel": 0.6, "hi": -6.0, "lo": -4.0, "lum_dev": -3.0, "dup": -0.3, "face": 0.4}
+            "g_rel": 0.6, "hi": -6.0, "lo": -4.0, "lum_dev": -3.0, "dup": -0.3, "face": 0.4,
+            # treść (cechy już ujednolicone w obrębie wesela, więc wagi są małe)
+            "c_beauty": 0.35, "c_smile": 0.25, "c_emotion": 0.2, "c_moment": 0.15, "c_couple": 0.15, "c_kiss": 0.1,
+            "c_compos": 0.15, "c_eyesclosed": -0.3, "c_awkward": -0.25, "c_blocked": -0.25, "c_accident": -0.5,
+            "c_blur": -0.2, "c_grel": 0.3}
 AI_LOCK = threading.Lock()
 _TL = threading.local()
 
@@ -421,6 +435,8 @@ def ai_on(): return settings().get("ai", True) is not False
 
 AI_PKGS = ["numpy", "opencv-python-headless>=4.8,<6"]
 AI_LIB = os.path.join(AI_DIR, f"lib-py{sys.version_info[0]}{sys.version_info[1]}")
+AI_ORT = os.path.join(AI_DIR, f"ort-py{sys.version_info[0]}{sys.version_info[1]}")   # silnik modelu treści (onnxruntime)
+AI_TRESC = os.path.join(AI_DIR, "tresc")                                             # model treści i opisy pojęć
 _LIBS = {}
 
 def _uv():
@@ -447,51 +463,142 @@ def _dir_mb(d):
 
 STALL_S = 180
 
+def _uv_install(pkgs, target, est, extra=(), st=None):
+    """Instaluje paczki (tylko gotowe, bez kompilowania) do folderu `target`. Postęp liczony po rozmiarze pobranych plików.
+    Każda próba ma własny folder tymczasowy (stary, zawieszony proces nie blokuje nowego), a gdy przez 3 min nic
+    nie przybywa – zamyka proces i próbuje jeszcze raz. Zwraca True/False."""
+    st = AI_STATE if st is None else st
+    uv = _uv(); last_err = "brak uv"
+    os.makedirs(AI_DIR, exist_ok=True)
+    for attempt in range(2):
+        if not uv: break
+        tag = f"{os.getpid()}-{attempt}"
+        cache = os.path.join(AI_DIR, "uv-pobieranie-" + tag); tmp = target + ".nowy-" + tag
+        for d in (cache, tmp): shutil.rmtree(d, ignore_errors=True)
+        flags = 0x08000000 if sys.platform == "win32" else 0   # Windows: bez okna konsoli
+        pr = subprocess.Popen([uv, "pip", "install", "--quiet", "--python", sys.executable, "--target", tmp, "--cache-dir", cache,
+                               "--link-mode", "copy", "--only-binary", ":all:", *extra] + list(pkgs),
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags)
+        t0 = tlast = time.time(); mlast = -1
+        try:
+            while pr.poll() is None:
+                time.sleep(1)
+                mb = _dir_mb(cache) + _dir_mb(tmp) / 4
+                if mb > mlast + 0.05: mlast, tlast = mb, time.time()
+                st["mb"] = round(mb); st["pct"] = min(99, int(100 * mb / est))
+                if time.time() - tlast > STALL_S: raise RuntimeError("brak postępu przez 3 min")
+                if time.time() - t0 > 1800: raise RuntimeError("za długo (30 min)")
+            out = pr.stdout.read() if pr.stdout else ""
+            if pr.returncode != 0: raise RuntimeError(out[-400:])
+            shutil.rmtree(target, ignore_errors=True); os.replace(tmp, target)
+            st["pct"] = 100
+            log("AI: zainstalowano", " ".join(pkgs), f"{round(time.time() - t0)} s")
+            return True
+        except Exception as e:
+            last_err = repr(e); log("AI: próba pobrania", " ".join(pkgs), attempt + 1, last_err)
+            if pr.poll() is None:
+                try: pr.kill()
+                except Exception: pass
+        finally:
+            for d in (cache, tmp): shutil.rmtree(d, ignore_errors=True)
+        st.update(pct=0, mb=0)
+    log("AI: nie udało się pobrać", " ".join(pkgs), last_err)
+    return False
+
 def ai_install():
-    """Moduł AI (numpy + OpenCV) dociąga się w tle – program działa od razu, bez czekania.
-    Tylko gotowe paczki (bez kompilowania), z postępem liczonym po rozmiarze pobranych plików.
-    Każda próba pobiera do własnego folderu tymczasowego (stary, zawieszony proces nie blokuje nowego),
-    a gdy przez 3 min nic nie przybywa – zamyka proces i próbuje jeszcze raz."""
+    """Moduł AI (numpy + OpenCV) dociąga się w tle – program działa od razu, bez czekania."""
     if AI_STATE.get("installing") or AI_STATE.get("install_failed"): return
     AI_STATE.update(installing=True, pct=0, mb=0)
-    uv = _uv(); est = _ai_est_mb(); last_err = "brak uv"
-    os.makedirs(AI_DIR, exist_ok=True)
     try:
-        for attempt in range(2):
-            if not uv: break
-            tag = f"{os.getpid()}-{attempt}"
-            cache = os.path.join(AI_DIR, "uv-pobieranie-" + tag); tmp = AI_LIB + ".nowy-" + tag
-            for d in (cache, tmp): shutil.rmtree(d, ignore_errors=True)
-            flags = 0x08000000 if sys.platform == "win32" else 0   # Windows: bez okna konsoli
-            pr = subprocess.Popen([uv, "pip", "install", "--quiet", "--python", sys.executable, "--target", tmp, "--cache-dir", cache,
-                                   "--link-mode", "copy", "--only-binary", ":all:"] + AI_PKGS,
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags)
-            t0 = tlast = time.time(); mlast = -1
-            try:
-                while pr.poll() is None:
-                    time.sleep(1)
-                    mb = _dir_mb(cache) + _dir_mb(tmp) / 4
-                    if mb > mlast + 0.05: mlast, tlast = mb, time.time()
-                    AI_STATE["mb"] = round(mb); AI_STATE["pct"] = min(99, int(100 * mb / est))
-                    if time.time() - tlast > STALL_S: raise RuntimeError("brak postępu przez 3 min")
-                    if time.time() - t0 > 1800: raise RuntimeError("za długo (30 min)")
-                out = pr.stdout.read() if pr.stdout else ""
-                if pr.returncode != 0: raise RuntimeError(out[-400:])
-                shutil.rmtree(AI_LIB, ignore_errors=True); os.replace(tmp, AI_LIB)
-                AI_STATE["pct"] = 100
-                log("AI: moduł zainstalowany", f"{round(time.time() - t0)} s")
-                return
-            except Exception as e:
-                last_err = repr(e); log("AI: próba pobrania", attempt + 1, last_err)
-                if pr.poll() is None:
-                    try: pr.kill()
-                    except Exception: pass
-            finally:
-                for d in (cache, tmp): shutil.rmtree(d, ignore_errors=True)
-            AI_STATE.update(pct=0, mb=0)
-        AI_STATE["install_failed"] = True; log("AI: nie udało się pobrać modułu", last_err)
+        if not _uv_install(AI_PKGS, AI_LIB, _ai_est_mb()): AI_STATE["install_failed"] = True
     finally:
         AI_STATE["installing"] = False
+
+CLIP_STATE = {}
+
+def clip_install():
+    """Rozpoznawanie treści zdjęć (jednorazowo, w tle): silnik onnxruntime (~15–40 MB) i model CLIP (89 MB).
+    Pliki modelu sprawdzane sumą kontrolną. Postęp 0–100% dla całości."""
+    if CLIP_STATE.get("installing") or CLIP_STATE.get("failed"): return
+    CLIP_STATE.update(installing=True, pct=0)
+    try:
+        if not _ort_ok():
+            sub = {}
+            def watch():
+                while CLIP_STATE.get("installing") and "done" not in sub:
+                    CLIP_STATE["pct"] = int(sub.get("pct", 0) * 0.25); time.sleep(0.5)
+            threading.Thread(target=watch, daemon=True).start()
+            ok = _uv_install(["onnxruntime"], AI_ORT, 45 if sys.platform != "linux" else 75, extra=("--no-deps",), st=sub)
+            sub["done"] = 1
+            if not ok or not _ort_ok(): raise RuntimeError("silnik onnxruntime niedostępny")
+        os.makedirs(AI_TRESC, exist_ok=True)
+        import urllib.request
+        total = sum(sz for _, sz in CLIP_FILES.values()); got = 0
+        for name, (sha, size) in CLIP_FILES.items():
+            dst = os.path.join(AI_TRESC, name)
+            if os.path.exists(dst) and os.path.getsize(dst) == size: got += size; continue
+            part = dst + ".part"; h = hashlib.sha256(); last = time.time()
+            with urllib.request.urlopen(urllib.request.Request(CLIP_URL + name, headers={"User-Agent": "LenslieSelekcja"}), timeout=60) as r, open(part, "wb") as f:
+                while True:
+                    b = r.read(1 << 20)
+                    if not b: break
+                    f.write(b); h.update(b); got += len(b)
+                    CLIP_STATE["pct"] = min(99, 25 + int(75 * got / total))
+            if h.hexdigest() != sha: os.remove(part); raise RuntimeError("zła suma kontrolna " + name)
+            os.replace(part, dst)
+        CLIP_STATE["pct"] = 100; log("AI: model treści gotowy")
+    except Exception as e:
+        CLIP_STATE["failed"] = True; log("AI: nie udało się pobrać modelu treści", repr(e))
+    finally:
+        CLIP_STATE["installing"] = False
+
+def _ort_ok():
+    if "ort" in _LIBS: return True
+    if os.path.isdir(AI_ORT) and AI_ORT not in sys.path: sys.path.append(AI_ORT)
+    try:
+        import importlib; importlib.invalidate_caches()
+        import onnxruntime; _LIBS["ort"] = onnxruntime; return True
+    except Exception: return False
+
+def clip_ready():
+    return all(os.path.exists(os.path.join(AI_TRESC, n)) and os.path.getsize(os.path.join(AI_TRESC, n)) == sz for n, (_, sz) in CLIP_FILES.items()) and _ort_ok()
+
+def clip_model():
+    """(sesja onnxruntime, macierz kierunków pojęć) – wczytywane raz."""
+    if "clip" in _LIBS: return _LIBS["clip"]
+    np, _ = ai_libs()
+    if np is None or not clip_ready(): return None
+    P = json.load(open(os.path.join(AI_TRESC, "pojecia.json"), encoding="utf-8"))
+    if P.get("names") != AI_CONCEPTS: log("AI: pojęcia nie pasują do programu"); return None
+    ort = _LIBS["ort"]; so = ort.SessionOptions()
+    so.intra_op_num_threads = max(1, min(4, (os.cpu_count() or 2) // 2)); so.inter_op_num_threads = 1
+    sess = ort.InferenceSession(os.path.join(AI_TRESC, "clip-b32-q8.onnx"), sess_options=so, providers=["CPUExecutionProvider"])
+    _LIBS["clip"] = (sess, np.array(P["dirs"], dtype=np.float32).T)
+    return _LIBS["clip"]
+
+CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073); CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
+
+def clip_prep(path):
+    np, cv2 = ai_libs()
+    im = cv2.imread(path, cv2.IMREAD_REDUCED_COLOR_4 if os.path.getsize(path) > 400_000 else cv2.IMREAD_COLOR)
+    if im is None: return None
+    h, w = im.shape[:2]; sc = 224 / min(h, w)
+    im = cv2.resize(im, (max(224, round(w * sc)), max(224, round(h * sc))), interpolation=cv2.INTER_AREA)
+    h, w = im.shape[:2]; y, x = (h - 224) // 2, (w - 224) // 2; im = im[y:y + 224, x:x + 224]
+    a = cv2.cvtColor(im, cv2.COLOR_BGR2RGB).astype(np.float32) / 255
+    return ((a - np.array(CLIP_MEAN, np.float32)) / np.array(CLIP_STD, np.float32)).transpose(2, 0, 1)
+
+def clip_scores(paths):
+    """Podobieństwo zdjęć do pojęć – lista list (albo None dla zdjęcia, którego nie da się odczytać)."""
+    np, _ = ai_libs(); cm = clip_model()
+    if cm is None: return None
+    sess, D = cm; arr = [clip_prep(p) for p in paths]; ok = [k for k, a in enumerate(arr) if a is not None]
+    out = [None] * len(paths)
+    if ok:
+        E = sess.run(None, {"img": np.stack([arr[k] for k in ok])})[0]
+        S = E @ D
+        for j, k in enumerate(ok): out[k] = [round(float(v), 4) for v in S[j]]
+    return out
 
 def ai_libs():
     if "np" not in _LIBS:
@@ -624,6 +731,21 @@ def ai_rows(sess, F):
     for gr in groups:
         qs = {i: pre(i) for i in gr}; best = max(qs.values()); srt = sorted(gr, key=lambda i: -qs[i]); n = len(gr)
         for r, i in enumerate(srt): gi[i] = (1.0 if n == 1 else 1 - r / (n - 1), qs[i] - best, 1.0 if r == 0 else 0.0, math.log(n))
+    # treść: każde pojęcie porównane z resztą tego wesela (mediana / odchylenie), plus „piękno” względem najlepszego w serii
+    K = len(AI_CONCEPTS); cz = {}
+    withc = [i for i in order if isinstance(F[sess.names[i]].get("c"), list) and len(F[sess.names[i]]["c"]) == K and F[sess.names[i]].get("cv") == AI_CV]
+    if len(withc) >= 20:
+        M = np.array([F[sess.names[i]]["c"] for i in withc], dtype=np.float64)
+        med = np.median(M, 0); mad = np.median(np.abs(M - med), 0) * 1.4826; mad[mad < 1e-6] = 1.0
+        Zc = np.clip((M - med) / mad, -4, 4)
+        for r_, i in enumerate(withc): cz[i] = Zc[r_]
+    bi = AI_CONCEPTS.index("beauty"); grel = {}
+    for gr in groups:
+        bs = [cz[i][bi] for i in gr if i in cz]
+        if bs:
+            top = max(bs)
+            for i in gr:
+                if i in cz: grel[i] = max(-6.0, float(cz[i][bi] - top))
     pos = {i: k for k, i in enumerate(order)}
     rows, idx = [], []
     for i in order:
@@ -638,10 +760,31 @@ def ai_rows(sess, F):
              "g_rank": gi[i][0], "g_rel": max(-6.0, gi[i][1]), "g_best": gi[i][2], "g_size": gi[i][3], "dup": max(0.0, dup),
              "iso": math.log2(max(50, m.get("iso") or 100) / 100), "exp": math.log2(max(1e-4, m.get("exp") or 0.004) * 1000),
              "fnum": math.log2(max(1.0, m.get("f") or 2.8)), "fl": math.log2(max(8.0, m.get("fl") or 35) / 35)}
+        c = cz.get(i)
+        for k, cn in enumerate(AI_CONCEPTS): r["c_" + cn] = float(c[k]) if c is not None else 0.0
+        r["c_ok"] = 1.0 if c is not None else 0.0; r["c_grel"] = grel.get(i, 0.0)
         rows.append([float(r[n]) for n in AI_NAMES]); idx.append(i)
     return rows, idx
 
 AI_BASE = os.path.join(AI_DIR, "wspolny.json")
+
+def ai_align_rows(names, X):
+    """Wiersze ze starszej wersji (mniej cech) → obecne cechy; brakujące = 0 (wartość neutralna)."""
+    if names == AI_NAMES: return X
+    pos = {n: k for k, n in enumerate(names)}
+    if any(n not in AI_NAMES for n in names): return None
+    mp = [pos.get(n) for n in AI_NAMES]
+    return [[(r[k] if k is not None else 0.0) for k in mp] for r in X]
+
+def ai_align_model(m):
+    """Model ze starszej wersji → obecne cechy. Nowe cechy treści dostają na start proste wagi (AI_PRIOR)."""
+    if not m or m.get("fv") != AI_FV or not isinstance(m.get("names"), list): return None
+    if m["names"] == AI_NAMES: return m
+    if any(n not in AI_NAMES for n in m["names"]): return None
+    pos = {n: k for k, n in enumerate(m["names"])}
+    g = lambda key, n, d: m[key][pos[n]] if n in pos else d
+    return dict(m, names=AI_NAMES, mu=[g("mu", n, 0.0) for n in AI_NAMES], sd=[g("sd", n, 1.0) for n in AI_NAMES],
+                w=[g("w", n, AI_PRIOR.get(n, 0.0) if n in AI_CNAMES else 0.0) for n in AI_NAMES])
 
 def ai_share():
     """Wspólne uczenie AI – domyślnie włączone (prawnie uzasadniony interes, z możliwością wyłączenia).
@@ -660,8 +803,7 @@ def ai_base(fetch=True):
             if code == 200 and r and r.get("w"):
                 r["_got"] = time.time(); os.makedirs(AI_DIR, exist_ok=True); atomic_write(AI_BASE, json.dumps(r)); b = r
             elif code in (404, 200) and b: b["_got"] = time.time(); atomic_write(AI_BASE, json.dumps(b))
-    if b and b.get("fv") == AI_FV and b.get("names") == AI_NAMES: return b
-    return None
+    return ai_align_model(b) if b else None
 
 def ai_upload(path, key):
     """Za zgodą: wysyła liczby i decyzje z jednej sesji (bez zdjęć, nazw plików i e-maila)."""
@@ -680,8 +822,10 @@ def ai_train(files, out=None, prior=None):
     for p in files:
         try: d = json.load(open(p, encoding="utf-8"))
         except Exception: continue
-        if d.get("fv") != AI_FV or d.get("names") != AI_NAMES: continue
-        X += d["X"]; y += d["y"]
+        if d.get("fv") != AI_FV: continue
+        rows = ai_align_rows(d.get("names") or [], d.get("X") or [])
+        if rows is None: continue
+        X += rows; y += d["y"]
     n, pos = len(y), int(sum(y))
     need = (100, 10) if prior else (300, 30)
     if n < need[0] or pos < need[1] or n - pos < need[1]: return None
@@ -704,8 +848,7 @@ def ai_train(files, out=None, prior=None):
 
 def ai_load_model():
     try:
-        m = json.load(open(AI_MODEL, encoding="utf-8"))
-        if m.get("fv") == AI_FV and m.get("names") == AI_NAMES: return m
+        return ai_align_model(json.load(open(AI_MODEL, encoding="utf-8")))
     except Exception: pass
     return None
 
@@ -887,6 +1030,7 @@ class Session:
                     np, cv2 = ai_libs()
                     if np is not None or AI_STATE.get("install_failed"): break
             if np is None: self.ai_running = False; return
+        threading.Thread(target=self._clip_loop, daemon=True).start()
         self.ai_model = ai_load_model()
         if not self.ai_model:
             try: self.ai_model = ai_base()
@@ -914,11 +1058,11 @@ class Session:
                 if self.stopped: return
             if len(self.ai_feat) - last_save >= 250:
                 last_save = len(self.ai_feat)
-                try: atomic_write(self.ai_cache, json.dumps(self.ai_feat))
+                try: atomic_write(self.ai_cache, json.dumps(dict(self.ai_feat)))
                 except Exception: pass
                 self.ai_predict()
         if self.stopped: return
-        try: atomic_write(self.ai_cache, json.dumps(self.ai_feat))
+        try: atomic_write(self.ai_cache, json.dumps(dict(self.ai_feat)))
         except Exception: pass
         log("AI cechy gotowe", len(self.ai_feat))
         self.ai_learn()
@@ -927,6 +1071,45 @@ class Session:
             if self.ai_dirty >= 250 and ai_on(): self.ai_learn()
             try: self.send_stats()
             except Exception as e: log("statystyki", repr(e))
+
+    def _clip_loop(self):
+        """Rozpoznawanie treści: pobiera model (jednorazowo), potem w tle ocenia zdjęcia od bieżącego miejsca."""
+        if getattr(self, "clip_running", False) or os.environ.get("LS_NO_CLIP"): return
+        self.clip_running = True
+        try:
+            if not clip_ready():
+                clip_install()
+                if not clip_ready(): return
+            if clip_model() is None: return
+            while not self.stopped and self.meta_done < len(self.files): time.sleep(0.5)
+            last = 0
+            while not self.stopped and ai_on():
+                with self.lock:
+                    order = list(self.order); start = order.index(self.pos_index()) if self.pos_name in self.names else 0
+                feat = self.ai_feat
+                todo = [i for i in order[start:] + order[:start]
+                        if isinstance(feat.get(self.names[i]), dict) and feat[self.names[i]].get("cv") != AI_CV and os.path.exists(self.cached(i, "big"))][:16]
+                if not todo:
+                    if len(feat) >= len(self.files) and all(not isinstance(f, dict) or f.get("cv") == AI_CV for f in list(feat.values())): break
+                    time.sleep(2); continue
+                try: sc = clip_scores([self.cached(i, "big") for i in todo])
+                except Exception as e: log("AI treść", repr(e)); sc = None
+                if sc is None: time.sleep(5); continue
+                for i, v in zip(todo, sc):
+                    n = self.names[i]; f = feat.get(n)
+                    if isinstance(f, dict): feat[n] = {**f, "c": v or [], "cv": AI_CV}   # podmiana całego wpisu (bez wyścigu z zapisem)
+                self.clip_done = sum(1 for f in list(feat.values()) if isinstance(f, dict) and f.get("cv") == AI_CV)
+                if self.clip_done - last >= 400:
+                    last = self.clip_done
+                    try: atomic_write(self.ai_cache, json.dumps(dict(self.ai_feat)))
+                    except Exception: pass
+                    self.ai_predict()
+            if self.stopped: return
+            try: atomic_write(self.ai_cache, json.dumps(dict(self.ai_feat)))
+            except Exception: pass
+            self.ai_predict(); log("AI treść gotowa", getattr(self, "clip_done", 0))
+        except Exception as e: log("AI treść", repr(e))
+        finally: self.clip_running = False
 
     def ai_classes(self, p, idx):
         """Najlepsze zdjęcia (tyle, ile zwykle wybiera fotograf) = wybór AI, potem pas „do sprawdzenia”, reszta = odrzut AI."""
@@ -1005,7 +1188,12 @@ class Session:
     def ai_info(self):
         m = self.ai_model or {}
         own = m.get("sessions") is not None and "users" not in m
-        return {"on": ai_on(), "installing": bool(AI_STATE.get("installing")), "pct": AI_STATE.get("pct", 0), "mb": AI_STATE.get("mb", 0), "failed": bool(AI_STATE.get("install_failed")) and "np" not in _LIBS, "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
+        feat = self.ai_feat
+        cdone = sum(1 for f in list(feat.values()) if isinstance(f, dict) and f.get("cv") == AI_CV)
+        ctot = sum(1 for f in list(feat.values()) if isinstance(f, dict)) if len(feat) >= len(self.files) else len(self.files)
+        return {"c_installing": bool(CLIP_STATE.get("installing")), "c_pct": CLIP_STATE.get("pct", 0), "c_failed": bool(CLIP_STATE.get("failed")),
+                "c_done": cdone, "c_total": ctot, "c_run": bool(getattr(self, "clip_running", False)),
+                "on": ai_on(), "installing": bool(AI_STATE.get("installing")), "pct": AI_STATE.get("pct", 0), "mb": AI_STATE.get("mb", 0), "failed": bool(AI_STATE.get("install_failed")) and "np" not in _LIBS, "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
                 "sessions": m.get("sessions", 0) if own else 0, "ratio": round(100 * m["ratio"]) if m.get("ratio") else None,
                 "share": ai_share(), "base_users": m.get("users") or m.get("base_users") or 0,
                 "ask": not settings().get("ai_share_info") and settings().get("ai_share") is None, **self.ai_stats}
