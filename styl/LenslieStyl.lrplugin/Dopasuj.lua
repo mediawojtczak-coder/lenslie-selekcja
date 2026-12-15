@@ -26,10 +26,7 @@ LrTasks.startAsyncTask(function()
     local learned = W.learnPending(catalog, items)
     local _, stats = W.run('stats')
     if learned > 0 then stats = stats:gsub('%s+$', '') .. ' Uczę się w tle na ' .. learned .. ' zdjęciach z poprzedniej sesji.' end
-    local sesja = LrPathUtils.leafName(LrPathUtils.parent(items[1].path))
-    if sesja == 'po selekcji' or sesja == 'PO SELEKCJI' or #sesja < 4 then
-      sesja = LrPathUtils.leafName(LrPathUtils.parent(LrPathUtils.parent(items[1].path))) .. ' / ' .. sesja
-    end
+    local sesja = W.sessionName(items[1].path)
 
     -- lista Twoich presetów
     local prefs = LrPrefs.prefsForPlugin()
@@ -87,27 +84,38 @@ LrTasks.startAsyncTask(function()
     props.flag = true
     local f = LrView.osFactory()
     local bind = LrView.bind
+    local share = LrView.share
+    local function lab(t) return f:static_text { title = t, alignment = 'right', width = share 'lab' } end
+    local wiedza = (stats:gsub('%s+$', ''))
     local view = f:column {
-      bind_to_object = props, spacing = f:control_spacing(),
-      f:static_text { title = 'Sesja: ' .. sesja .. ' · ' .. #items .. ' zdjęć', font = '<system/bold>' },
-      f:static_text { title = (stats:gsub('%s+$', '')) .. ' Wybierz preset – program nałoży go i dopasuje każde zdjęcie.', width_in_chars = 50, height_in_lines = 2 },
-      f:separator { fill_horizontal = 1 },
-      f:row { f:static_text { title = 'Preset:' }, f:popup_menu { items = presetItems, value = bind 'preset', width_in_chars = 40 } },
-      f:row { f:static_text { title = 'Wygładzanie skóry:' }, f:popup_menu { items = skinItems, value = bind 'skin', width_in_chars = 36 } },
-      f:row { f:static_text { title = 'Wybielanie zębów:' }, f:popup_menu { items = teethItems, value = bind 'teeth', width_in_chars = 36 } },
-      f:row { f:static_text { title = 'Tło (maska AI):' }, f:popup_menu { items = bgItems, value = bind 'bg', width_in_chars = 36 } },
-      f:static_text { title = 'Lightroom sam znajdzie twarze, skórę i zęby (presety adaptacyjne). Przy wielu zdjęciach to potrwa dłużej.', width_in_chars = 50, height_in_lines = 2 },
-      f:checkbox { title = 'Prostowanie kadru (wyrównanie horyzontu – Lightroom Upright: Poziom)', value = bind 'upright' },
-      f:separator { fill_horizontal = 1 },
-      f:static_text { title = 'Co dopasować do każdego zdjęcia:' },
-      f:row { f:checkbox { title = 'Ekspozycja', value = bind 'exp' }, f:checkbox { title = 'Balans bieli (temperatura)', value = bind 'wb' } },
+      bind_to_object = props, spacing = f:control_spacing(), fill_horizontal = 1,
       f:row {
-        f:static_text { title = 'Siła dopasowania:' },
-        f:slider { value = bind 'sila', min = 0, max = 100, integral = true, width_in_chars = 22 },
-        f:static_text { title = bind { key = 'sila', transform = function(v) return string.format('%d%%', v) end }, width_in_chars = 5 },
+        spacing = f:label_spacing(),
+        f:picture { value = _PLUGIN:resourceId('logo.png') },
+        f:column {
+          f:static_text { title = sesja, font = '<system/bold>', width_in_chars = 44 },
+          f:static_text { title = #items .. ' zdjęć RAW · ' .. wiedza, width_in_chars = 52, height_in_lines = 2, font = '<system/small>' },
+        },
       },
-      f:checkbox { title = 'Zdjęcia z dużą zmianą dodaj do kolekcji „' .. KOLEKCJA .. '”', value = bind 'flag' },
-      f:static_text { title = 'Wszystko da się cofnąć: Edycja → Cofnij.' },
+      f:group_box {
+        title = 'Wygląd (raz dla wszystkich zdjęć)', fill_horizontal = 1,
+        f:row { lab 'Preset:', f:popup_menu { items = presetItems, value = bind 'preset', width_in_chars = 38 } },
+        f:row { lab 'Skóra:', f:popup_menu { items = skinItems, value = bind 'skin', width_in_chars = 38 } },
+        f:row { lab 'Zęby:', f:popup_menu { items = teethItems, value = bind 'teeth', width_in_chars = 38 } },
+        f:row { lab 'Tło:', f:popup_menu { items = bgItems, value = bind 'bg', width_in_chars = 38 } },
+        f:row { lab '', f:checkbox { title = 'Prostuj horyzont (Upright: Poziom)', value = bind 'upright' } },
+      },
+      f:group_box {
+        title = 'Dopasowanie do każdego zdjęcia (Twój styl)', fill_horizontal = 1,
+        f:row { lab 'Popraw:', f:checkbox { title = 'Ekspozycję', value = bind 'exp' }, f:checkbox { title = 'Balans bieli', value = bind 'wb' } },
+        f:row {
+          lab 'Siła:',
+          f:slider { value = bind 'sila', min = 0, max = 100, integral = true, width_in_chars = 26 },
+          f:static_text { title = bind { key = 'sila', transform = function(v) return string.format('%d%%', v) end }, width_in_chars = 5 },
+        },
+        f:row { lab '', f:checkbox { title = 'Duże zmiany dodaj do kolekcji „do sprawdzenia”', value = bind 'flag' } },
+      },
+      f:static_text { title = 'Skórę, zęby i tło Lightroom wykrywa sam. Wszystko cofniesz przez Edycja → Cofnij.', font = '<system/small>', width_in_chars = 60 },
     }
     local res = LrDialogs.presentModalDialog { title = 'Lenslie Styl', contents = view, actionVerb = 'Dopasuj ' .. #items .. ' zdjęć', cancelVerb = 'Anuluj' }
     if res ~= 'ok' then return end
@@ -118,7 +126,8 @@ LrTasks.startAsyncTask(function()
     prefs.upright = props.upright
     local sila = props.sila / 100
 
-    local progress = LrProgressScope { title = 'Lenslie Styl – nakładam preset i maski', functionContext = context }
+    local progress = LrProgressScope { title = 'Lenslie Styl – dopasowuję ' .. #items .. ' zdjęć', functionContext = context }
+    progress:setCancelable(true)
     progress:setCaption('Preset, skóra, zęby, tło, prostowanie… (' .. #items .. ' zdjęć)')
     -- 1) nałożenie presetu
     if props.preset ~= '' then
@@ -178,7 +187,7 @@ LrTasks.startAsyncTask(function()
       fp:close()
       W.run('prep ' .. W.q(LrPathUtils.child(W.tmp, 'partia.tsv')))
       progress:setPortionComplete(math.min(i + 24, n), n)
-      progress:setCaption('Podglądy: ' .. math.min(i + 24, n) .. ' / ' .. n)
+      progress:setCaption('Analizuję zdjęcia: ' .. math.min(i + 24, n) .. ' / ' .. n .. ' (' .. math.floor(100 * math.min(i + 24, n) / n) .. '%)')
     end
     local list = LrPathUtils.child(W.tmp, 'lista.tsv')
     local fl = io.open(list, 'w')
@@ -223,7 +232,7 @@ LrTasks.startAsyncTask(function()
     if rec then rec:close() end
 
     -- zapamiętaj sesję (tylko po udanym dopasowaniu) – przy następnym dopasowaniu program nauczy się na Twoich poprawkach
-    W.remember(items)
+    W.remember(items, sesja)
 
     local coll
     if props.flag and #flagged > 0 then
@@ -235,15 +244,52 @@ LrTasks.startAsyncTask(function()
     end
     progress:done()
 
-    local msg = 'Dopasowano ' .. done .. ' z ' .. n .. ' zdjęć.\n\n'
-    if props.exp then msg = msg .. 'Ekspozycja: od ' .. fmt(emin) .. ' do +' .. fmt(emax) .. ' EV\n' end
-    if props.wb then msg = msg .. 'Temperatura: od ' .. math.floor(tmin) .. ' do +' .. math.floor(tmax) .. ' K\n' end
-    if coll then msg = msg .. '\n' .. #flagged .. ' zdjęć z dużą zmianą jest w kolekcji „' .. KOLEKCJA .. '” – warto je sprawdzić.' end
-    if props.skin ~= '' or props.teeth ~= '' or props.bg ~= '' then
-      msg = msg .. '\n\nWAŻNE – maski AI (skóra, zęby, tło): przejdź do Biblioteki (klawisz G), zaznacz całą sesję (Cmd+A) i wybierz Zdjęcie → Ustawienia programistyczne → Aktualizuj ustawienia SI (skrót Option+Cmd+U). Do tego czasu przy maskach będzie wykrzyknik.'
+    -- pole „Lenslie Styl” w metadanych zdjęcia
+    local marks = {}
+    for _, it in ipairs(items) do
+      local d = delta[it.path]
+      if d then
+        local z = {}
+        if props.exp then z[#z + 1] = (d.e >= 0 and '+' or '') .. fmt(d.e, 2) .. ' EV' end
+        if props.wb then z[#z + 1] = (d.t >= 0 and '+' or '') .. math.floor(d.t + 0.5) .. ' K' end
+        marks[#marks + 1] = { photo = it.photo, stan = 'Dopasowane ' .. os.date('%d.%m.%Y'), zmiana = table.concat(z, ', ') }
+      end
     end
-    msg = msg .. '\n\nPo poprawkach użyj „Lenslie Styl: ucz się z zaznaczonych zdjęć” (albo po prostu wyeksportuj sesję).'
-    local r = LrDialogs.confirm('Lenslie Styl – gotowe', msg, coll and 'Pokaż do sprawdzenia' or 'OK', coll and 'Zamknij' or nil)
+    W.mark(catalog, marks)
+    pcall(function() LrDialogs.showBezel('Lenslie Styl: dopasowano ' .. done .. ' zdjęć', 3) end)
+
+    -- podsumowanie w kafelkach
+    local f2 = LrView.osFactory()
+    local function tile(t, v, sub)
+      return f2:group_box { title = t, f2:static_text { title = v, font = '<system/bold>', width_in_chars = 14 }, f2:static_text { title = sub or ' ', font = '<system/small>', width_in_chars = 14 } }
+    end
+    local hist = {}
+    local ht = (import 'LrFileUtils').readFile(LrPathUtils.child(W.app, 'historia.tsv')) or ''
+    for line in ht:gmatch('[^\n]+') do local pr = line:match('^[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t([^\t]*)'); if pr then hist[#hist + 1] = pr .. '%' end end
+    local last = {}
+    for i = math.max(1, #hist - 3), #hist do last[#last + 1] = hist[i] end
+    local rows = {
+      f2:row {
+        tile('Ekspozycja', props.exp and (fmt(emin) .. ' … +' .. fmt(emax)) or '–', 'EV'),
+        tile('Balans bieli', props.wb and (math.floor(tmin) .. ' … +' .. math.floor(tmax)) or '–', 'K'),
+        tile('Do sprawdzenia', tostring(coll and #flagged or 0), 'zdjęć'),
+        tile('Poprzednie wesela', #last > 0 and table.concat(last, ' · ') or '–', 'trafione'),
+      },
+    }
+    if props.skin ~= '' or props.teeth ~= '' or props.bg ~= '' then
+      rows[#rows + 1] = f2:static_text { title = 'Maski AI (skóra, zęby, tło): w Bibliotece zaznacz całą sesję (Cmd+A) i wybierz Zdjęcie → Ustawienia programistyczne → Aktualizuj ustawienia SI (Option+Cmd+U).', width_in_chars = 64, height_in_lines = 2 }
+    end
+    rows[#rows + 1] = f2:static_text { title = 'Po obróbce kliknij Biblioteka → Dodatki modułów zewnętrznych → „Skończyłem obróbkę – ucz się”. Bez zaznaczania.', width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
+    local view2 = f2:column {
+      spacing = f2:control_spacing(),
+      f2:row {
+        spacing = f2:label_spacing(),
+        f2:picture { value = _PLUGIN:resourceId('logo.png') },
+        f2:column { f2:static_text { title = 'Dopasowano ' .. done .. ' z ' .. n .. ' zdjęć', font = '<system/bold>' }, f2:static_text { title = sesja } },
+      },
+      f2:column(rows),
+    }
+    local r = LrDialogs.presentModalDialog { title = 'Lenslie Styl – gotowe', contents = view2, actionVerb = coll and 'Pokaż do sprawdzenia' or 'OK', cancelVerb = coll and 'Zamknij' or '< exclude >' }
     if coll and r == 'ok' then catalog:setActiveSources { coll } end
   end)
 end)

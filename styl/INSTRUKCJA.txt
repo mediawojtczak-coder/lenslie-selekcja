@@ -1,23 +1,37 @@
 LENSLIE STYL – automatyczna ekspozycja i balans bieli w Twoim stylu
 
-INSTALACJA (raz)
-1. Terminal → wklej i Enter:
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-2. Lightroom Classic → Plik → Menedżer zewnętrznych modułów → Dodaj →
+INSTALACJA (raz, bez Terminala)
+1. Lightroom Classic → Plik → Menedżer zewnętrznych modułów → Dodaj →
    wybierz LenslieStyl.lrplugin (w tym folderze) → Gotowe.
+2. Przy pierwszym użyciu wtyczka sama pobierze potrzebne składniki (ok. minuty,
+   widać to na pasku aktywności w lewym górnym rogu Lightrooma).
    Folderu „Lenslie Styl” nie przenoś później (a jeśli przeniesiesz – dodaj wtyczkę jeszcze raz).
 
-NOWE WESELE
-1. Zaznacz wszystkie zdjęcia → Plik → Dodatki zewnętrznych modułów →
-   „Lenslie Styl: dopasuj zaznaczone zdjęcia”.
-2. W oknie wybierz swój preset (program go zapamięta). Program nałoży preset
-   i dopasuje każdemu zdjęciu ekspozycję i balans bieli. Serie zdjęć dostają te same ustawienia.
-   Zdjęcia z dużą zmianą trafiają do kolekcji „Lenslie Styl – do sprawdzenia”.
-3. Popraw, co chcesz. Cofnięcie: Edycja → Cofnij.
+GDZIE JEST WTYCZKA W LIGHTROOMIE
+• Menu Biblioteka → Dodatki modułów zewnętrznych (Plug-in Extras) – wszystkie polecenia.
+  To samo jest też w menu Plik → Dodatki modułów zewnętrznych.
+• Menedżer zewnętrznych modułów → Lenslie Styl: stan, ile zdjęć zna program,
+  trafność na kolejnych weselach, przyciski „Sprawdź aktualizację”, „Instrukcja”, „Otwórz folder”.
+• Pasek aktywności (lewy górny róg): widać, gdy wtyczka pracuje w tle.
+• Panel Metadane (Biblioteka, po prawej) → wybierz zestaw „Lenslie Styl”:
+  przy każdym zdjęciu widać „Dopasowane …” / „Nauczone …” i poprawkę (np. +0,35 EV, −220 K).
 
-NAUKA – AUTOMATYCZNIE
+NOWE WESELE
+1. Zaznacz wszystkie zdjęcia → Biblioteka → Dodatki modułów zewnętrznych →
+   „Lenslie Styl: dopasuj zaznaczone zdjęcia…”.
+2. Wybierz preset (program go zapamięta), skórę, zęby, tło, siłę dopasowania.
+3. Na koniec zobaczysz podsumowanie. Zdjęcia z dużą zmianą są w kolekcji
+   „Lenslie Styl – do sprawdzenia”. Cofnięcie: Edycja → Cofnij.
+
+PO OBRÓBCE – JEDNO KLIKNIĘCIE
+• Biblioteka → Dodatki modułów zewnętrznych → „Skończyłem obróbkę – ucz się”.
+  Nic nie zaznaczasz: program bierze cały otwarty folder (albo kolekcję), pomija
+  nieruszone zdjęcia i uczy się w tle. Możesz dalej pracować. Na koniec pokaże,
+  ile trafił na tym weselu.
+• Jeśli zapomnisz – wtyczka przypomni po kilku godzinach.
+
+NAUKA – AUTOMATYCZNIE (dodatkowo)
 • Przy eksporcie: w oknie eksportu po lewej, w „Akcje po eksporcie”, dodaj
   „Lenslie Styl: ucz się po eksporcie” (raz, potem zapisz jako swój preset eksportu).
-  Każdy eksport gotowej sesji = program uczy się na Twoich poprawkach (w tle).
-• Dodatkowo: przy dopasowaniu kolejnej sesji program sam uczy się na poprzedniej.
-• Ręcznie (gdy chcesz): „Lenslie Styl: ucz się z zaznaczonych zdjęć”.
+• Przy dopasowaniu kolejnej sesji program sam uczy się na poprzedniej.
+• Tylko część zdjęć: zaznacz je i wybierz „Lenslie Styl: ucz się z zaznaczonych zdjęć”.

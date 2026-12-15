@@ -1,14 +1,21 @@
 {
- "version": "1.7.0",
- "notes": "Nowe cechy do nauki: kolor skóry na twarzach i balans bieli zmierzony przez aparat (z pliku RAW). Z każdym kolejnym weselem balans bieli będzie trafniejszy.",
+ "version": "1.8.0",
+ "notes": "Nowy wygląd: logo, okno w sekcjach, podsumowanie w kafelkach, strona w Menedżerze modułów. Jedno kliknięcie po obróbce: „Skończyłem obróbkę – ucz się” (bez zaznaczania, w tle). Wtyczka jest widoczna na pasku aktywności i w panelu Metadane. Instalacja bez Terminala.",
  "files": {
   "styl.py": "e5eeaba241f6d74892ad07d56b312a451b562bb1b9c6f2e157f14ce22fbcc270",
-  "INSTRUKCJA.txt": "9a011471d467e23e21520f3ecdb5410ed5434a2ef6eda737128d632db4451059",
+  "INSTRUKCJA.txt": "1d658a7c13c36a93603c01131897f0097bcec62e84452a4fb8141ba521c7536c",
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
-  "LenslieStyl.lrplugin/Dopasuj.lua": "287282898e631adc8e9775be0142530a4e2ca1dba09548cd1b15563f93e28dc3",
-  "LenslieStyl.lrplugin/Info.lua": "0dbe8f4d73b376c8c31489f7beb945ced01f2854308cf5bda2e39e0775ae172f",
-  "LenslieStyl.lrplugin/Ucz.lua": "363287d5be84ad379def2c3c5a233d7679b2f4c4a416ba769cf3d58f3b800ed5",
-  "LenslieStyl.lrplugin/UczPoEksporcie.lua": "1fb51a434ff7c6371abf55bdd717812893db6f49d80733a0b28e7f55b2e3e387",
-  "LenslieStyl.lrplugin/Wspolne.lua": "8097b895e312a08a0b236b119bbd732715bd34ffc14cbf31ed48677cfed20f77"
+  "LenslieStyl.lrplugin/Dopasuj.lua": "dac2d89fa92a7cd0099b5f423edada2d900776d280eeb8975ad6405936c37438",
+  "LenslieStyl.lrplugin/Info.lua": "e73b33a68a22a2dcd38ce1003cb272b3f2c29de90b16911fa39b1dad66749e7c",
+  "LenslieStyl.lrplugin/Informacje.lua": "c503ecc8f136fd31d4d1d0f6b6bf431457070a5426a81b4d387e4c10bc22202d",
+  "LenslieStyl.lrplugin/Koniec.lua": "913972fdcb96eeeece1855671bacad8717662a5ba56779e5ab7c398e04a5d2dd",
+  "LenslieStyl.lrplugin/Metadane.lua": "be93a166d2a2e8ecdd82032b4abf97d64ec55cf42f46fda679d1cf747147bd90",
+  "LenslieStyl.lrplugin/Start.lua": "b7eb6c5fd0f385180f67f82b32825c1d8847e0114ae671a0c4d3f73a10a4f738",
+  "LenslieStyl.lrplugin/Tagset.lua": "fd9a03611af521a7afeaad353d0be21fea1519a22ac668eecab8b66a85da96e8",
+  "LenslieStyl.lrplugin/Ucz.lua": "83d54f2de6fa6c481461e5586615d63943decd9af06a1b1b46117f143270f831",
+  "LenslieStyl.lrplugin/UczPoEksporcie.lua": "c626fd1f7f36cf46c2e111e5151d07e9a9077731e87ced333adc71e2bd09af15",
+  "LenslieStyl.lrplugin/Wspolne.lua": "811a3f2ce357c4c27b55f2c0fa28670265d5e7c84548efbdf4c9e1650ffc2889",
+  "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
+  "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  }
 }

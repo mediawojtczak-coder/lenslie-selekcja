@@ -1,5 +1,4 @@
 -- Akcja po eksporcie: gdy eksportujesz gotowe zdjęcia, program uczy się (w tle) na ich końcowych ustawieniach.
-local LrPathUtils = import 'LrPathUtils'
 local W = require 'Wspolne'
 
 return {
@@ -14,10 +13,6 @@ return {
         renditionToSatisfy:renditionIsDone(false, pathOrMessage)
       end
     end
-    if W.ready() and #photos > 0 then
-      local file = LrPathUtils.child(W.tmp, 'nauka-eksport-' .. os.time() .. '.tsv')
-      local n = W.writeLearn(photos, file)
-      if n > 0 then W.learnInBackground(file) end
-    end
+    if #photos > 0 then W.learnInBackground(photos, 'eksport') end
   end,
 }

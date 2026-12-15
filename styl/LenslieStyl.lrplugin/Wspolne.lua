@@ -9,35 +9,59 @@ W.app = LrPathUtils.parent(_PLUGIN.path)
 W.uv = LrPathUtils.child(W.home, '.local/bin/uv')
 W.tmp = LrPathUtils.child(W.app, 'tmp')
 
+-- uv (uruchamia program w Pythonie): instaluje się sam przy pierwszym użyciu, bez Terminala
+function W.ensureUv()
+  if LrFileUtils.exists(W.uv) then return true end
+  local LrProgressScope = import 'LrProgressScope'
+  local p = LrProgressScope { title = 'Lenslie Styl – instaluję (jednorazowo)' }
+  p:setCaption('Pobieram składniki programu… (ok. minuty)')
+  LrTasks.pcall(function() p:setIndeterminate() end)
+  LrTasks.execute('/bin/bash -c "curl -LsSf https://astral.sh/uv/install.sh | sh" >> "' .. LrPathUtils.child(W.app, 'log.txt') .. '" 2>&1')
+  p:done()
+  return LrFileUtils.exists(W.uv)
+end
+
 function W.ready()
-  if not LrFileUtils.exists(W.uv) then return false, 'Brak programu „uv”. Zainstaluj go poleceniem z instrukcji (krok 1).' end
   if not LrFileUtils.exists(LrPathUtils.child(W.app, 'styl.py')) then return false, 'Wtyczka musi leżeć w folderze „Lenslie Styl” obok pliku styl.py.' end
+  if not W.ensureUv() then return false, 'Nie udało się zainstalować składników programu. Sprawdź połączenie z internetem i spróbuj ponownie.' end
   LrFileUtils.createAllDirectories(W.tmp)
   return true
 end
 
 -- uruchamia styl.py; zwraca (ok, tekst z wyjścia)
 function W.run(args)
-  local out = LrPathUtils.child(W.tmp, 'wynik.txt')
+  LrFileUtils.createAllDirectories(W.tmp)
+  local out = LrPathUtils.child(W.tmp, 'wynik-' .. tostring(math.random(100000, 999999)) .. '.txt')
   local cmd = '"' .. W.uv .. '" run --quiet --script "' .. LrPathUtils.child(W.app, 'styl.py') .. '" ' .. args .. ' > "' .. out .. '" 2>&1'
   local code = LrTasks.execute(cmd)
   local txt = LrFileUtils.readFile(out) or ''
+  LrFileUtils.delete(out)
   return code == 0, txt
 end
 
 function W.q(s) return '"' .. s .. '"' end
 
--- automatyczna aktualizacja z GitHuba (raz na uruchomienie Lightrooma); zwraca true, gdy trzeba zrestartować Lightrooma
+-- wersja wtyczki (z Info.lua)
+function W.version()
+  local t = LrFileUtils.readFile(LrPathUtils.child(_PLUGIN.path, 'Info.lua')) or ''
+  local a, b, c = t:match('major%s*=%s*(%d+).-minor%s*=%s*(%d+).-revision%s*=%s*(%d+)')
+  return a and (a .. '.' .. b .. '.' .. c) or ''
+end
+
+-- automatyczna aktualizacja z GitHuba (raz na uruchomienie Lightrooma albo na żądanie); true = trzeba zrestartować Lightrooma
 local checked = false
-function W.update()
-  if checked then return false end
+function W.update(force)
+  if checked and not force then return false end
   checked = true
   local _, txt = W.run('update')
   local ver, plug, notes = txt:match('AKTUALIZACJA|([^|]*)|([01])|([^\n]*)')
-  if not ver then return false end
   local LrDialogs = import 'LrDialogs'
+  if not ver then
+    if force then LrDialogs.message('Lenslie Styl', 'Masz najnowszą wersję.', 'info') end
+    return false
+  end
   if plug == '1' then
-    LrDialogs.message('Lenslie Styl zaktualizowane do wersji ' .. ver, notes .. '\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma, a potem kliknij jeszcze raz.', 'info')
+    LrDialogs.message('Lenslie Styl zaktualizowane do wersji ' .. ver, notes .. '\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', 'info')
     return true
   end
   LrDialogs.message('Lenslie Styl zaktualizowane do wersji ' .. ver, notes, 'info')
@@ -56,9 +80,35 @@ function W.raws(photos)
   return r
 end
 
--- zapis ustawień zdjęć do nauki (ścieżka, sesja, ekspozycja, temperatura); zwraca liczbę wierszy
+-- nazwa sesji z folderu („Basia i Kuba po selekcji”, a dla „po selekcji” – folder wyżej)
+function W.sessionName(path)
+  local s = LrPathUtils.leafName(LrPathUtils.parent(path))
+  local low = s:lower()
+  if low == 'po selekcji' or low == 'do selekcji' or #s < 4 then
+    s = LrPathUtils.leafName(LrPathUtils.parent(LrPathUtils.parent(path)))
+  end
+  return s
+end
+
+-- zdjęcia z otwartego folderu albo kolekcji (żeby „ucz się” nie wymagało zaznaczania)
+function W.activePhotos(catalog)
+  local photos, seen = {}, {}
+  for _, src in ipairs(catalog:getActiveSources() or {}) do
+    if type(src) ~= 'string' then
+      local ok, list = LrTasks.pcall(function() return src:getPhotos(true) end)
+      if not ok then ok, list = LrTasks.pcall(function() return src:getPhotos() end) end
+      for _, p in ipairs((ok and list) or {}) do
+        if not seen[p.localIdentifier] then seen[p.localIdentifier] = true; photos[#photos + 1] = p end
+      end
+    end
+  end
+  if #photos == 0 then photos = catalog:getTargetPhotos() end
+  return photos
+end
+
+-- zapis ustawień zdjęć do nauki (ścieżka, sesja, ekspozycja, temperatura); zwraca liczbę wierszy i listę zdjęć
 function W.writeLearn(photos, file)
-  local f = io.open(file, 'w'); local n = 0
+  local f = io.open(file, 'w'); local n = 0; local used = {}
   for _, p in ipairs(photos) do
     if p:getRawMetadata('fileFormat') == 'RAW' then
       local path = p:getRawMetadata('path')
@@ -67,42 +117,122 @@ function W.writeLearn(photos, file)
       local untouched = (s.Exposure2012 == 0) and (s.WhiteBalance == nil or s.WhiteBalance == 'As Shot')
       if path and s.Exposure2012 and s.Temperature and not untouched then
         f:write(path, '\t', LrPathUtils.parent(path), '\t', tostring(s.Exposure2012), '\t', tostring(s.Temperature), '\n'); n = n + 1
+        used[#used + 1] = p
       end
     end
   end
-  f:close(); return n
+  f:close(); return n, used
 end
 
--- nauka w tle (nie blokuje Lightrooma)
-function W.learnInBackground(file)
-  local cmd = '"' .. W.uv .. '" run --quiet --script "' .. LrPathUtils.child(W.app, 'styl.py') .. '" learn "' .. file .. '" >> "' .. LrPathUtils.child(W.app, 'log.txt') .. '" 2>&1 &'
-  LrTasks.execute(cmd)
+-- pole „Lenslie Styl” w panelu Metadane (Biblioteka): stan zdjęcia
+function W.mark(catalog, list)
+  if #list == 0 then return end
+  LrTasks.pcall(function()
+    catalog:withPrivateWriteAccessDo(function()
+      for _, it in ipairs(list) do
+        it.photo:setPropertyForPlugin(_PLUGIN, 'stan', it.stan)
+        if it.zmiana then it.photo:setPropertyForPlugin(_PLUGIN, 'zmiana', it.zmiana) end
+      end
+    end, { timeout = 60 })
+  end)
 end
 
--- sesje dopasowane programem: przy następnym dopasowaniu nauka na ich końcowych ustawieniach
-function W.remember(items)
+local function today() return os.date('%d.%m.%Y') end
+
+-- nauka w tle, widoczna na pasku aktywności Lightrooma; na koniec komunikat i (gdy show) podsumowanie
+function W.learnPhotos(photos, label, show)
+  local LrProgressScope = import 'LrProgressScope'
+  local LrDialogs = import 'LrDialogs'
+  local LrApplication = import 'LrApplication'
+  local ok, why = W.ready()
+  if not ok then if show then LrDialogs.message('Lenslie Styl', why, 'critical') end return end
+  local file = LrPathUtils.child(W.tmp, 'nauka-' .. os.time() .. '-' .. math.random(1000, 9999) .. '.tsv')
+  local n, used = W.writeLearn(photos, file)
+  if n == 0 then
+    if show then LrDialogs.message('Lenslie Styl', 'Brak obrobionych zdjęć RAW do nauki w tym folderze.', 'info') end
+    return
+  end
+  local p = LrProgressScope { title = 'Lenslie Styl – uczy się: ' .. label }
+  p:setCaption('Uczę się na ' .. n .. ' zdjęciach… (możesz dalej pracować)')
+  LrTasks.pcall(function() p:setIndeterminate() end)
+  local okRun, txt = W.run('learn ' .. W.q(file))
+  p:done()
+  LrFileUtils.delete(file)
+  if not okRun then
+    if show then LrDialogs.message('Lenslie Styl – błąd nauki', txt, 'critical') end
+    return
+  end
+  local list = {}
+  for _, ph in ipairs(used) do list[#list + 1] = { photo = ph, stan = 'Nauczone ' .. today() } end
+  W.mark(LrApplication.activeCatalog(), list)
+  W.forgetPending(used)
+  local trafne = txt:match('prawie trafione[^:]*:%s*(%d+)%%')
+  LrTasks.pcall(LrDialogs.showBezel, 'Lenslie Styl nauczył się ' .. n .. ' zdjęć' .. (trafne and (' · trafione na tej sesji: ' .. trafne .. '%') or ''), 5)
+  if show then W.summary('Nauka zakończona', label, txt) end
+end
+
+-- ładne podsumowanie (tekst z programu podzielony na linie)
+function W.summary(title, label, txt)
+  local LrView = import 'LrView'
+  local LrDialogs = import 'LrDialogs'
+  local f = LrView.osFactory()
+  local rows = {}
+  for line in (txt or ''):gmatch('[^\n]+') do
+    line = line:gsub('^%s*•%s*', '•  ')
+    if line:match('^TRAFNO') or line:match('^Poprzednie') then
+      rows[#rows + 1] = f:static_text { title = line, font = '<system/bold>', width_in_chars = 56 }
+    else
+      rows[#rows + 1] = f:static_text { title = line, width_in_chars = 56, height_in_lines = (#line > 60) and 2 or 1 }
+    end
+  end
+  local head = f:row {
+    spacing = f:label_spacing(),
+    f:picture { value = _PLUGIN:resourceId('logo.png') },
+    f:column { f:static_text { title = title, font = '<system/bold>' }, f:static_text { title = label } },
+  }
+  LrDialogs.presentModalDialog { title = 'Lenslie Styl', contents = f:column { spacing = f:control_spacing(), head, f:separator { fill_horizontal = 1 }, f:column(rows) }, cancelVerb = '< exclude >', actionVerb = 'OK' }
+end
+
+-- sesje dopasowane programem: zapamiętane, żeby przypomnieć o nauce i uczyć się przy następnym dopasowaniu
+function W.remember(items, label)
   local prefs = (import 'LrPrefs').prefsForPlugin()
   local ids = prefs.pending or {}
   for _, it in ipairs(items) do ids[#ids + 1] = it.photo.localIdentifier end
   prefs.pending = ids
+  local s = prefs.pendingSessions or {}
+  s[label] = os.time()
+  prefs.pendingSessions = s
 end
 
+function W.forgetPending(photos)
+  local prefs = (import 'LrPrefs').prefsForPlugin()
+  local drop = {}
+  for _, p in ipairs(photos) do drop[p.localIdentifier] = true end
+  local keep = {}
+  for _, id in ipairs(prefs.pending or {}) do if not drop[id] then keep[#keep + 1] = id end end
+  prefs.pending = keep
+  if #keep == 0 then prefs.pendingSessions = {} end
+end
+
+-- nauka na poprzednio dopasowanych sesjach (gdy zaczynasz następną) – w tle, z paskiem aktywności
 function W.learnPending(catalog, items)
   local prefs = (import 'LrPrefs').prefsForPlugin()
   local ids = prefs.pending or {}
   if #ids == 0 then return 0 end
   local now = {}
   for _, it in ipairs(items or {}) do now[it.photo.localIdentifier] = true end
-  local photos, keep = {}, {}
+  local photos = {}
   for _, id in ipairs(ids) do
-    if now[id] then keep[#keep + 1] = id   -- ta sama sesja dopasowywana ponownie – jeszcze nie skończona
-    else local p = catalog:getPhotoByLocalId(id); if p then photos[#photos + 1] = p end end
+    if not now[id] then local p = catalog:getPhotoByLocalId(id); if p then photos[#photos + 1] = p end end
   end
-  local file = LrPathUtils.child(W.tmp, 'nauka-auto-' .. os.time() .. '.tsv')
-  local n = W.writeLearn(photos, file)
-  prefs.pending = keep
-  if n > 0 then W.learnInBackground(file) end
-  return n
+  if #photos == 0 then return 0 end
+  LrTasks.startAsyncTask(function() W.learnPhotos(photos, 'poprzednia sesja', false) end)
+  return #photos
+end
+
+-- przy imporcie starej wersji: nauka w tle bez okna (akcja po eksporcie)
+function W.learnInBackground(photos, label)
+  LrTasks.startAsyncTask(function() W.learnPhotos(photos, label or 'eksport', false) end)
 end
 
 return W
