@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.28"
+VERSION = "0.29"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -231,13 +231,27 @@ def restart():
     os.execv(sys.executable, [sys.executable, py] + sys.argv[1:])
 
 def watch_updates():
-    """W trakcie pracy co 30 min sprawdza, czy jest nowa wersja (pokazuje pasek w programie)."""
+    """W trakcie pracy sama pobiera nową wersję w tle. Włącza ją przy następnym uruchomieniu
+    albo sama, gdy program stoi bezczynnie 15 min (i nic się nie eksportuje) – bez klikania."""
+    time.sleep(120)
     while True:
-        time.sleep(1800)
-        v = remote_version()
-        if v and _v(v) > _v(VERSION): NEWVER["v"] = v
+        try:
+            if not NEWVER.get("ready"):
+                v = remote_version()
+                if v and _v(v) > _v(VERSION) and update_check(): NEWVER.update(v=v, ready=True)
+            if NEWVER.get("ready") and time.time() - ACT["t"] > 900 and not EXPORT.get("running"):
+                log("aktualizacja: restart w bezczynności")
+                s = SESS.get("s")
+                if s:
+                    try: s.save_state(); s.stop()
+                    except Exception: pass
+                restart()
+        except Exception as e: log("aktualizacja w tle", repr(e))
+        time.sleep(60 if NEWVER.get("ready") else 1800)
 
+ACT = {"t": time.time()}
 NEWVER = {"v": None}
+HTML_PAGE = {}
 
 def update_notice():
     p = os.path.join(SUPPORT, "aktualizacja.json")
@@ -415,23 +429,52 @@ def _uv():
         if p and os.path.exists(p): return p
     return None
 
+def _ai_est_mb():
+    """Ile mniej więcej MB zajmie moduł po rozpakowaniu – do paska postępu."""
+    if sys.platform == "win32": return 175
+    if sys.platform == "darwin":
+        try: return 90 if int(__import__("platform").mac_ver()[0].split(".")[0]) >= 15 else 146
+        except Exception: return 120
+    return 230
+
+def _dir_mb(d):
+    t = 0
+    for root, _, fs in os.walk(d):
+        for f in fs:
+            try: t += os.lstat(os.path.join(root, f)).st_size
+            except OSError: pass
+    return t / 1e6
+
 def ai_install():
-    """Moduł AI (numpy + OpenCV) dociąga się w tle – program działa od razu, bez czekania."""
+    """Moduł AI (numpy + OpenCV) dociąga się w tle – program działa od razu, bez czekania.
+    Tylko gotowe paczki (bez kompilowania), z postępem liczonym po rozmiarze pobranych plików."""
     if AI_STATE.get("installing") or AI_STATE.get("install_failed"): return
-    AI_STATE["installing"] = True
+    AI_STATE.update(installing=True, pct=0, mb=0)
+    cache = os.path.join(AI_DIR, "uv-pobieranie")
     try:
         uv = _uv()
         if not uv: raise RuntimeError("brak uv")
         os.makedirs(AI_LIB, exist_ok=True)
+        shutil.rmtree(cache, ignore_errors=True)
+        est = _ai_est_mb()
         flags = 0x08000000 if sys.platform == "win32" else 0   # Windows: bez okna konsoli
-        r = subprocess.run([uv, "pip", "install", "--quiet", "--python", sys.executable, "--target", AI_LIB] + AI_PKGS,
-                           capture_output=True, text=True, timeout=1800, creationflags=flags)
-        if r.returncode != 0: raise RuntimeError((r.stderr or r.stdout)[-400:])
-        log("AI: moduł zainstalowany")
+        pr = subprocess.Popen([uv, "pip", "install", "--quiet", "--python", sys.executable, "--target", AI_LIB, "--cache-dir", cache,
+                               "--link-mode", "copy", "--only-binary", ":all:"] + AI_PKGS,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags)
+        t0 = time.time()
+        while pr.poll() is None:
+            time.sleep(1)
+            mb = _dir_mb(cache); AI_STATE["mb"] = round(mb); AI_STATE["pct"] = min(99, int(100 * mb / est))
+            if time.time() - t0 > 1800: pr.kill(); raise RuntimeError("za długo (30 min)")
+        out = pr.stdout.read() if pr.stdout else ""
+        if pr.returncode != 0: raise RuntimeError(out[-400:])
+        AI_STATE["pct"] = 100
+        log("AI: moduł zainstalowany", f"{round(time.time() - t0)} s")
     except Exception as e:
         AI_STATE["install_failed"] = True; log("AI: nie udało się pobrać modułu", repr(e))
     finally:
         AI_STATE["installing"] = False
+        shutil.rmtree(cache, ignore_errors=True)
 
 def ai_libs():
     if "np" not in _LIBS:
@@ -941,7 +984,7 @@ class Session:
     def ai_info(self):
         m = self.ai_model or {}
         own = m.get("sessions") is not None and "users" not in m
-        return {"on": ai_on(), "installing": bool(AI_STATE.get("installing")), "failed": bool(AI_STATE.get("install_failed")) and "np" not in _LIBS, "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
+        return {"on": ai_on(), "installing": bool(AI_STATE.get("installing")), "pct": AI_STATE.get("pct", 0), "mb": AI_STATE.get("mb", 0), "failed": bool(AI_STATE.get("install_failed")) and "np" not in _LIBS, "done": len(self.ai_feat), "total": len(self.files), "ver": self.ai_ver, "n": m.get("n", 0) if own else 0,
                 "sessions": m.get("sessions", 0) if own else 0, "ratio": round(100 * m["ratio"]) if m.get("ratio") else None,
                 "share": ai_share(), "base_users": m.get("users") or m.get("base_users") or 0,
                 "ask": ai_share() is None and bool(ai_sample_files()), **self.ai_stats}
@@ -1108,7 +1151,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); s = SESS["s"]
         if u.path in ("/", "/index.html"):
-            return self.send(200, open(os.path.join(HERE, "selekcja.html"), "rb").read(), "text/html; charset=utf-8")
+            return self.send(200, HTML_PAGE.get("b") or HTML_PAGE.setdefault("b", open(os.path.join(HERE, "selekcja.html"), "rb").read()), "text/html; charset=utf-8")
         if u.path == "/api/license":
             return self.send(200, dict(lic_state(), lang=lang(), version=VERSION, server=SERVER))
         if u.path == "/api/state":
@@ -1163,7 +1206,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"p": fs(p), "parent": fs(par), "dirs": ds, "raw": nraw, "sub": sub, "raw_all": nraw + sum(sub.values())})
         return self.send(404, "")
     def do_POST(self):
-        u = urlparse(self.path); b = self.body(); s = SESS["s"]
+        u = urlparse(self.path); b = self.body(); s = SESS["s"]; ACT["t"] = time.time()
         if u.path in ("/api/open", "/api/mark", "/api/mark_many", "/api/export", "/api/undo") and not lic_ok():
             return self.send(403, {"error": T("Abonament nieaktywny.", "Subscription inactive."), "license": True})
         if u.path == "/api/open":
@@ -1293,6 +1336,7 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     if not os.environ.get("LS_NO_UPDATE"): threading.Thread(target=watch_updates, daemon=True).start()
     if not os.environ.get("LS_NO_LICENSE"): threading.Thread(target=watch_license, daemon=True).start()
+    HTML_PAGE["b"] = open(os.path.join(HERE, "selekcja.html"), "rb").read()
     log("start", VERSION, url)
     if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]): SESS["s"] = Session(sys.argv[1])
     if os.environ.get("LS_HEADLESS"):

@@ -1,9 +1,9 @@
 {
- "version": "0.28",
+ "version": "0.29",
  "files": {
-  "selekcja.py": "f8d69e63a91c0a01c37b63ec0b061febf52be8857abfd38b88dd4fe1a1419eb7",
-  "selekcja.html": "bfc24f8ab087755febb4d8511dfaf46f2d9a26d17933f624d22b4c027f106bbf"
+  "selekcja.py": "2e77c2457b56d0bfcff771afdc708fa7ba1995cf73f3179aac2d7b794c83e601",
+  "selekcja.html": "9a2040ceab99609295d56ac0cd3429d9c14846b94df844d0718cf64d090e20b9"
  },
- "notes": "Szybszy start: program otwiera się od razu, a moduł AI pobiera się w tle (jednorazowo). Jeśli pobranie się nie uda, program działa normalnie, tylko bez podpowiedzi AI.",
- "notes_en": "Faster start: the app opens right away and the AI module downloads in the background (one time). If the download fails, the app works normally, just without AI suggestions."
+ "notes": "Pobieranie modułu AI z paskiem postępu i tylko gotowe paczki (bez długiego kompilowania na starszych Macach). Procenty przy układaniu, podglądach i analizie AI. Aktualizacje pobierają się same w tle i włączają przy następnym uruchomieniu albo podczas bezczynności.",
+ "notes_en": "AI module download with a progress indicator, prebuilt packages only (no long compiling on older Macs). Percentages for sorting, previews and AI analysis. Updates now download automatically in the background and start on next launch or while idle."
 }
