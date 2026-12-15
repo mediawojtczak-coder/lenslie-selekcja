@@ -188,6 +188,7 @@ LrTasks.startAsyncTask(function()
 
 
     local n = #items
+    do local ph = {} for _, it in ipairs(items) do ph[#ph + 1] = it.photo end W.writeExif(ph) end
     for i = 1, n, 25 do
       if progress:isCanceled() then return end
       local fp = io.open(LrPathUtils.child(W.tmp, 'partia.tsv'), 'w')

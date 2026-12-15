@@ -13,6 +13,9 @@ Komendy (wywołuje je wtyczka Lightrooma):
 import sys, os, json, math, hashlib, subprocess, tempfile, time
 import numpy as np
 from PIL import Image
+try: sys.stdout.reconfigure(encoding="utf-8")   # Windows: polskie znaki w odpowiedziach dla wtyczki
+except Exception: pass
+MAC = sys.platform == "darwin"
 
 HOME = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HOME, "cache"); os.makedirs(CACHE, exist_ok=True)
@@ -37,20 +40,66 @@ EXTRA = ["Tint", "Highlights2012", "Shadows2012", "Whites2012", "Blacks2012", "C
 LIMITS = {"Exposure2012": 2.0, "Temperature": 3000, "Tint": 30}
 
 def log(*a):
-    with open(LOG, "a") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(map(str, a)) + "\n")
+    with open(LOG, "a", encoding="utf-8") as f: f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(map(str, a)) + "\n")
 
 def key(path):
     try: st = os.stat(path); s = f"{path}|{st.st_size}|{int(st.st_mtime)}"
     except OSError: s = path
     return hashlib.sha1(s.encode()).hexdigest()[:20]
 
+_exif = None
+def exif_map():
+    """Dane EXIF z Lightrooma (Windows: podgląd z RAW-a ich nie ma) – plik tmp/exif.tsv pisany przez wtyczkę."""
+    global _exif
+    if _exif is None:
+        _exif = {}
+        p = os.path.join(HOME, "tmp", "exif.tsv")
+        if os.path.exists(p):
+            for r in read_tsv(p):
+                if len(r) >= 8: _exif[r[0]] = r[1:8]
+    return _exif
+
 def preview(path):
-    """Mały podgląd RAW-a (ten sam sposób co przy zbieraniu danych: sips, 320 px)."""
+    """Mały podgląd RAW-a, 320 px. Mac: sips (jak przy zbieraniu danych). Windows: podgląd zapisany w RAW + EXIF z Lightrooma."""
     out = os.path.join(CACHE, key(path) + ".jpg")
     if not os.path.exists(out):
-        subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "70", "-Z", "320", path, "--out", out],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if MAC:
+            subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "70", "-Z", "320", path, "--out", out],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            try: preview_raw(path, out)
+            except Exception as e: log("BŁĄD podglądu:", path, repr(e))
     return out if os.path.exists(out) else None
+
+def preview_raw(path, out):
+    import io, rawpy
+    from PIL import ImageOps
+    with rawpy.imread(path) as r:
+        t = r.extract_thumb()
+        if t.format == rawpy.ThumbFormat.JPEG: im = Image.open(io.BytesIO(t.data))
+        else: im = Image.fromarray(t.data)
+    old = im.getexif() if hasattr(im, "getexif") else Image.Exif()
+    im = ImageOps.exif_transpose(im).convert("RGB"); im.thumbnail((320, 320), Image.LANCZOS)
+    ex = Image.Exif(); ifd = {}
+    try: ifd = dict(old.get_ifd(0x8769))
+    except Exception: pass
+    if old.get(0x0110): ex[0x0110] = old.get(0x0110)
+    m = exif_map().get(path)
+    if m:   # iso, czas (s), przysłona, lampa (0/1), data „RRRR:MM:DD GG:MM:SS”, model, korekta EV
+        f = lambda x: float(x) if x not in ("", None) else None
+        iso, tt, N, fl, dt, model, bias = f(m[0]), f(m[1]), f(m[2]), m[3], m[4], m[5], f(m[6])
+        from fractions import Fraction
+        from PIL.TiffImagePlugin import IFDRational
+        R = lambda x, d: (lambda q: IFDRational(q.numerator, q.denominator))(Fraction(x).limit_denominator(d))
+        if iso: ifd[0x8827] = int(iso)
+        if tt: ifd[0x829a] = R(tt, 100000)
+        if N: ifd[0x829d] = R(N, 100)
+        if bias is not None: ifd[0x9204] = R(bias, 100)
+        if fl in ("0", "1"): ifd[0x9209] = int(fl)
+        if dt: ifd[0x9003] = dt
+        if model: ex[0x0110] = model
+    ex[0x8769] = ifd
+    im.save(out, "JPEG", quality=70, exif=ex)
 
 def features_img(jpg):
     im = Image.open(jpg); e = im.getexif(); ex = e.get_ifd(0x8769); im = im.convert("RGB")
@@ -451,11 +500,11 @@ def measure(tsv):
     de, dt = np.array(de), np.array(dt)
     bez = 100 * ((de < 0.05) & (dt < 50)).mean()
     ok = 100 * ((de <= 0.25) & (dt <= 300)).mean()
-    with open(APPLIED, "w") as f:   # zmierzone zdjęcia usuwamy z listy
+    with open(APPLIED, "w", encoding="utf-8") as f:   # zmierzone zdjęcia usuwamy z listy
         for p, v in applied.items():
             if p not in used: f.write(f"{p}\t{v[0]}\t{v[1]}\n")
     nazwa = os.path.basename(os.path.dirname(sesja)) if os.path.basename(sesja).lower() in ("po selekcji", "do selekcji") else os.path.basename(sesja)
-    with open(HIST, "a") as f:
+    with open(HIST, "a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%Y-%m-%d')}\t{nazwa}\t{len(de)}\t{bez:.0f}\t{ok:.0f}\t{de.mean():.2f}\t{dt.mean():.0f}\n")
     out = (f"\n\nTRAFNOŚĆ NA TEJ SESJI ({len(de)} zdjęć):\n• bez Twoich zmian: {bez:.0f}%\n• prawie trafione (±0,25 EV i ±300 K): {ok:.0f}%\n"
            f"• średnia Twoja poprawka: {de.mean():.2f} EV, {dt.mean():.0f} K")

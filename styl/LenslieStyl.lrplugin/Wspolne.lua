@@ -6,7 +6,8 @@ local W = {}
 W.home = LrPathUtils.getStandardFilePath('home')
 -- folder programu = folder, w którym leży ta wtyczka (można go przenieść w dowolne miejsce)
 W.app = LrPathUtils.parent(_PLUGIN.path)
-W.uv = LrPathUtils.child(W.home, '.local/bin/uv')
+W.win = WIN_ENV and true or false
+W.uv = W.win and LrPathUtils.child(LrPathUtils.child(LrPathUtils.child(W.home, '.local'), 'bin'), 'uv.exe') or LrPathUtils.child(W.home, '.local/bin/uv')
 W.tmp = LrPathUtils.child(W.app, 'tmp')
 
 -- uv (uruchamia program w Pythonie): instaluje się sam przy pierwszym użyciu, bez Terminala
@@ -16,7 +17,11 @@ function W.ensureUv()
   local p = LrProgressScope { title = 'Lenslie Styl – instaluję (jednorazowo)' }
   p:setCaption('Pobieram składniki programu… (ok. minuty)')
   LrTasks.pcall(function() p:setIndeterminate() end)
-  LrTasks.execute('/bin/bash -c "curl -LsSf https://astral.sh/uv/install.sh | sh" >> "' .. LrPathUtils.child(W.app, 'log.txt') .. '" 2>&1')
+  if W.win then
+    LrTasks.execute('powershell -NoProfile -ExecutionPolicy ByPass -Command "irm https://astral.sh/uv/install.ps1 | iex"')
+  else
+    LrTasks.execute('/bin/bash -c "curl -LsSf https://astral.sh/uv/install.sh | sh" >> "' .. LrPathUtils.child(W.app, 'log.txt') .. '" 2>&1')
+  end
   p:done()
   return LrFileUtils.exists(W.uv)
 end
@@ -33,6 +38,7 @@ function W.run(args)
   LrFileUtils.createAllDirectories(W.tmp)
   local out = LrPathUtils.child(W.tmp, 'wynik-' .. tostring(math.random(100000, 999999)) .. '.txt')
   local cmd = '"' .. W.uv .. '" run --quiet --script "' .. LrPathUtils.child(W.app, 'styl.py') .. '" ' .. args .. ' > "' .. out .. '" 2>&1'
+  if W.win then cmd = '"' .. cmd .. '"' end   -- Windows (cmd.exe): całe polecenie w dodatkowym cudzysłowie
   local code = LrTasks.execute(cmd)
   local txt = LrFileUtils.readFile(out) or ''
   LrFileUtils.delete(out)
@@ -165,6 +171,7 @@ function W.learnPhotos(photos, label, show)
   if not ok then if show then LrDialogs.message('Lenslie Styl', why, 'critical') end return end
   local file = LrPathUtils.child(W.tmp, 'nauka-' .. os.time() .. '-' .. math.random(1000, 9999) .. '.tsv')
   local n, used = W.writeLearn(photos, file)
+  W.writeExif(used)
   if n == 0 then
     if show then LrDialogs.message('Lenslie Styl', 'Brak obrobionych zdjęć RAW do nauki w tym folderze.', 'info') end
     return
@@ -187,6 +194,33 @@ function W.learnPhotos(photos, label, show)
   local trafne = txt:match('prawie trafione[^:]*:%s*(%d+)%%')
   LrTasks.pcall(LrDialogs.showBezel, 'Lenslie Styl nauczył się: ' .. W.zdjec(n) .. (trafne and (' · trafione na tej sesji: ' .. trafne .. '%') or ''), 5)
   if show then W.summary('Nauka zakończona', label, txt) end
+end
+
+-- Windows: dane EXIF z Lightrooma dla programu (podgląd wyciągnięty z RAW-a ich nie ma)
+function W.writeExif(photos)
+  if not W.win then return end
+  local LrDate = import 'LrDate'
+  LrFileUtils.createAllDirectories(W.tmp)
+  local ef = LrPathUtils.child(W.tmp, 'exif.tsv')
+  local at = LrFileUtils.exists(ef) and LrFileUtils.fileAttributes and LrFileUtils.fileAttributes(ef)
+  if at and (at.fileSize or 0) > 5000000 then LrFileUtils.delete(ef) end
+  local f = io.open(ef, 'a')
+  if not f then return end
+  for _, p in ipairs(photos) do
+    local ok = LrTasks.pcall(function()
+      local raw = function(k) local o, v = LrTasks.pcall(function() return p:getRawMetadata(k) end) return o and v or nil end
+      local fmt = function(k) local o, v = LrTasks.pcall(function() return p:getFormattedMetadata(k) end) return o and v or nil end
+      local path = raw('path')
+      if not path then return end
+      local t = raw('dateTimeOriginal')
+      local fl = fmt('flash') or ''
+      local fired = (fl:lower():find('did fire') or fl:lower():find('wyzw') or fl:lower():find('błys')) and '1' or (fl ~= '' and '0' or '')
+      f:write(path, '\t', tostring(raw('isoSpeedRating') or ''), '\t', tostring(raw('shutterSpeed') or ''), '\t', tostring(raw('aperture') or ''), '\t',
+        fired, '\t', (type(t) == 'number' and LrDate.timeToUserFormat(t, '%Y:%m:%d %H:%M:%S') or ''), '\t', tostring(fmt('cameraModel') or ''), '\t',
+        tostring(raw('exposureBias') or ''), '\n')
+    end)
+  end
+  f:close()
 end
 
 -- szacowany czas (ok. 0,5 s na zdjęcie)

@@ -22,5 +22,5 @@ return {
   LrExportFilterProvider = {
     { title = 'Lenslie Styl: ucz się po eksporcie', file = 'UczPoEksporcie.lua', id = 'lensliestyl_learn' },
   },
-  VERSION = { major = 1, minor = 9, revision = 0 },
+  VERSION = { major = 1, minor = 10, revision = 0 },
 }
