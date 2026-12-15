@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.31"
+VERSION = "0.32"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1341,6 +1341,39 @@ class H(BaseHTTPRequestHandler):
 WIN = {}
 UPD = {}
 
+def mac_dock_name(name="Lenslie Select"):
+    """Nazwa w Docku i w Monitorze aktywności zamiast „python3.x”. Program działa jako proces Pythona,
+    więc ustawiamy nazwę wyświetlaną w rejestrze aplikacji macOS (LaunchServices) – tak robią np. Chrome i Java."""
+    if sys.platform != "darwin": return
+    try:
+        from Foundation import NSProcessInfo
+        NSProcessInfo.processInfo().setProcessName_(name)
+    except Exception as e: log("nazwa procesu:", repr(e))
+    guard = os.path.join(SUPPORT, "nazwa-docka.proba")
+    if os.path.exists(guard): return   # poprzednia próba zakończyła się awarią – więcej nie próbujemy
+    try:
+        open(guard, "w").close()
+    except Exception: return
+    try:
+        import ctypes
+        ls = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+        cf = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+        cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+        ls._LSGetCurrentApplicationASN.restype = ctypes.c_void_p
+        ls._LSGetCurrentApplicationASN.argtypes = []
+        ls._LSSetApplicationInformationItem.restype = ctypes.c_int32
+        ls._LSSetApplicationInformationItem.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        key = ctypes.c_void_p.in_dll(ls, "_kLSDisplayNameKey").value
+        asn = ls._LSGetCurrentApplicationASN()
+        if not asn or not key: return
+        val = cf.CFStringCreateWithCString(None, name.encode("utf-8"), 0x08000100)   # kCFStringEncodingUTF8
+        ls._LSSetApplicationInformationItem(-2, asn, key, val, None)                   # -2 = bieżąca sesja
+    except Exception as e: log("nazwa w Docku:", repr(e))
+    finally:
+        try: os.remove(guard)
+        except Exception: pass
+
 def main():
     # nowsza wersja pobrana wcześniej do Application Support – uruchom ją
     alt = os.path.join(CODE, "selekcja.py")
@@ -1370,6 +1403,7 @@ def main():
                 info = NSBundle.mainBundle().infoDictionary()
                 info["CFBundleName"] = "Lenslie Select"; info["CFBundleDisplayName"] = "Lenslie Select"
             except Exception as e: log("nazwa:", repr(e))
+            mac_dock_name()
         if WIN32:
             try:   # własna ikona na pasku zadań zamiast ikony Pythona
                 import ctypes
@@ -1414,6 +1448,7 @@ def main():
                 ic = next((c for c in (os.path.join(HERE, "AppIcon.icns"), os.path.join(os.getcwd(), "AppIcon.icns")) if os.path.exists(c)), "")
                 if os.path.exists(ic): NSApplication.sharedApplication().setApplicationIconImage_(NSImage.alloc().initWithContentsOfFile_(ic))
             except Exception as e: log("ikona:", repr(e))
+            mac_dock_name()
         def win_icon():
             try:
                 import ctypes

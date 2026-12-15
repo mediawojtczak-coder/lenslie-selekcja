@@ -1,9 +1,9 @@
 {
- "version": "0.31",
+ "version": "0.32",
  "files": {
-  "selekcja.py": "2df99d7728a6ed46bc1cb829976741f7ef2052ee4d6ebbe22f8e2da90328b2e2",
+  "selekcja.py": "a393cd1b9ca1120d018da5e8bbde012e2f308bf751889e1676d0a8606ae0928a",
   "selekcja.html": "5c6058f92ac8c2847a5d103f03bf0cb7f34796a9afc788e9f0c3dfb1dc74263f"
  },
- "notes": "Wspólne uczenie AI jest teraz domyślnie włączone: program wysyła tylko liczby opisujące zdjęcia i decyzje (nigdy zdjęcia ani e-mail). Możesz to wyłączyć w ustawieniach.",
- "notes_en": "Shared AI learning is now on by default: the app sends only numbers describing photos and decisions (never photos or email). You can turn it off in settings."
+ "notes": "Na Macu w Docku i w Monitorze aktywności widać teraz nazwę „Lenslie Select” zamiast „python”.",
+ "notes_en": "On Mac, the Dock and Activity Monitor now show “Lenslie Select” instead of “python”."
 }
