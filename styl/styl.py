@@ -115,6 +115,29 @@ def emb_img(jpg):
     a = (np.asarray(im) / 255. - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
     return _sess.run(None, {"x": a.transpose(2, 0, 1)[None].astype(np.float32)})[0][0].astype(np.float32)
 
+DINO_URL = os.environ.get("LS_DINO_URL", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/ai-tresc/styl/dino.onnx")
+DINO_SHA = "25ddd4f13d0edabc2d9f8ac61f1f66677d6584d456418e7d8c4f0b47816ae7d7"
+
+def ensure_ai():
+    """Pobiera „mózg AI” (DINOv2, 88 MB) przy pierwszej nauce – nowy użytkownik nie musi nic robić."""
+    if os.path.exists(ONNX): return True
+    import urllib.request
+    tmp = ONNX + ".pobieranie"
+    try:
+        h = hashlib.sha256()
+        with urllib.request.urlopen(DINO_URL, timeout=30) as r, open(tmp, "wb") as f:
+            while True:
+                b = r.read(1 << 20)
+                if not b: break
+                f.write(b); h.update(b)
+        if h.hexdigest() != DINO_SHA: log("mózg AI: zła suma kontrolna"); os.remove(tmp); return False
+        os.replace(tmp, ONNX); log("mózg AI: pobrany"); return True
+    except Exception as e:
+        log("mózg AI: pobieranie nieudane", repr(e))
+        try: os.remove(tmp)
+        except OSError: pass
+        return False
+
 def ai_ok():
     if not os.path.exists(ONNX): return False
     try: import onnxruntime; return True
@@ -345,6 +368,7 @@ def predict(lst, out):
 
 def learn(tsv):
     """Wiersz: ścieżka \t sesja \t Exposure2012 \t Temperature \t Tint"""
+    ensure_ai()
     d = load_data() or {"F": np.zeros((0, 0)), "Y": np.zeros((0, len(KEYS))), "S": np.array([], dtype=object), "K": np.array([], dtype=object), "X": np.zeros((0, NX)), "Z": np.zeros((0, len(EXTRA))),
                          "C": np.array([], dtype=object), "A": np.zeros((0, len(KEYS)))}
     if ai_ok() and len(d["Y"]): d = ensure_E(d)
@@ -385,6 +409,30 @@ def learn(tsv):
     train()
     raport = measure(tsv)
     print(f"Dodano {len(F)} zdjęć, zaktualizowano {upd}. Program zna teraz {len(d['Y'])} zdjęć z {len(set(d['S']))} sesji." + raport)
+
+def ocena():
+    """Uczciwa trafność: każda sesja sprawdzana modelem nauczonym BEZ niej. Wynik: OCENA|sesje|program%|preset%"""
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    d = load_data()
+    if d is None: print("OCENA|0|0|0"); return
+    S = d["S"]; live = np.array([not str(k).startswith("boot-") for k in d["K"]])
+    if live.sum() >= 30: S = S.copy(); keep = live
+    else: keep = np.ones(len(S), bool)
+    F, Y = d["F"].copy(), d["Y"].copy(); Fs, Ys = F.copy(), Y.copy()
+    for s in set(S):
+        i = S == s; Fs[i] -= F[i].mean(0); Ys[i] -= np.median(Y[i], 0)
+    Fs = np.nan_to_num(np.hstack([Fs, center_nan(d["X"], S)]))
+    sess = [s for s in dict.fromkeys(S[keep].tolist()) if (S == s).sum() >= 30]
+    if len(set(S)) < 2 or not sess: print(f"OCENA|{len(set(S))}|0|0"); return
+    hit = base = tot = 0
+    for s in sess[-6:]:
+        te = S == s; tr = ~te
+        P = np.column_stack([HistGradientBoostingRegressor(max_iter=300, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=10,
+                             random_state=0).fit(Fs[tr], Ys[tr, j]).predict(Fs[te]) for j in range(len(KEYS))])
+        P -= np.median(P, 0)
+        ok = lambda D: (np.abs(D[:, 0]) <= 0.25) & (np.abs(D[:, 1]) <= 300)
+        hit += ok(Ys[te] - P).sum(); base += ok(Ys[te]).sum(); tot += te.sum()
+    print(f"OCENA|{len(set(S))}|{100 * hit / tot:.0f}|{100 * base / tot:.0f}")
 
 def measure(tsv):
     """Porównuje to, co ustawił program, z Twoimi końcowymi ustawieniami – ile zdjęć zostawiłeś bez zmian."""
@@ -457,6 +505,8 @@ if __name__ == "__main__":
         elif c == "predict": predict(sys.argv[2], sys.argv[3])
         elif c == "learn": learn(sys.argv[2])
         elif c == "train": train()
+        elif c == "ocena": ocena()
+        elif c == "ai": print("OK" if ensure_ai() else "BRAK")
         elif c == "update": update()
         else:
             d = load_data(); print(f"Program zna {0 if d is None else len(d['Y'])} zdjęć z {0 if d is None else len(set(d['S']))} sesji." + (" Mózg AI: włączony." if ai_ok() else ""))

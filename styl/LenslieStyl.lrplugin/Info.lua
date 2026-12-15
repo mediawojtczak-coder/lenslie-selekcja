@@ -11,14 +11,16 @@ return {
     { title = 'Lenslie Styl: dopasuj zaznaczone zdjęcia…', file = 'Dopasuj.lua' },
     { title = 'Lenslie Styl: skończyłem obróbkę – ucz się', file = 'Koniec.lua' },
     { title = 'Lenslie Styl: ucz się z zaznaczonych zdjęć', file = 'Ucz.lua' },
+    { title = 'Lenslie Styl: naucz się z gotowych wesel…', file = 'KreatorMenu.lua' },
   },
   LrLibraryMenuItems = {
     { title = 'Lenslie Styl: dopasuj zaznaczone zdjęcia…', file = 'Dopasuj.lua' },
     { title = 'Lenslie Styl: skończyłem obróbkę – ucz się', file = 'Koniec.lua' },
     { title = 'Lenslie Styl: ucz się z zaznaczonych zdjęć', file = 'Ucz.lua' },
+    { title = 'Lenslie Styl: naucz się z gotowych wesel…', file = 'KreatorMenu.lua' },
   },
   LrExportFilterProvider = {
     { title = 'Lenslie Styl: ucz się po eksporcie', file = 'UczPoEksporcie.lua', id = 'lensliestyl_learn' },
   },
-  VERSION = { major = 1, minor = 8, revision = 3 },
+  VERSION = { major = 1, minor = 9, revision = 0 },
 }

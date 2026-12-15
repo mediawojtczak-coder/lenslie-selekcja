@@ -170,7 +170,8 @@ function W.learnPhotos(photos, label, show)
     return
   end
   local p = LrProgressScope { title = 'Lenslie Styl – uczy się: ' .. label }
-  p:setCaption('Uczę się na ' .. n .. ' zdjęciach… (możesz dalej pracować)')
+  local first = not LrFileUtils.exists(LrPathUtils.child(W.app, 'dino.onnx'))
+  p:setCaption('Uczę się na ' .. W.zdjec(n) .. ', ' .. W.czas(n) .. (first and ' (pierwszy raz pobieram też mózg AI, 88 MB)' or '') .. ' – możesz dalej pracować')
   LrTasks.pcall(function() p:setIndeterminate() end)
   local okRun, txt = W.run('learn ' .. W.q(file))
   p:done()
@@ -186,6 +187,35 @@ function W.learnPhotos(photos, label, show)
   local trafne = txt:match('prawie trafione[^:]*:%s*(%d+)%%')
   LrTasks.pcall(LrDialogs.showBezel, 'Lenslie Styl nauczył się: ' .. W.zdjec(n) .. (trafne and (' · trafione na tej sesji: ' .. trafne .. '%') or ''), 5)
   if show then W.summary('Nauka zakończona', label, txt) end
+end
+
+-- szacowany czas (ok. 0,5 s na zdjęcie)
+function W.czas(n)
+  local m = math.ceil(n * 0.5 / 60)
+  if m <= 1 then return 'ok. minuty' end
+  return 'ok. ' .. m .. ' min'
+end
+
+-- „Wyślij dziennik”: plik na Biurku + gotowy e-mail do pomocy (bez zdjęć – tylko zapis działania programu)
+function W.sendLog()
+  local LrApplication = import 'LrApplication'
+  local LrShell = import 'LrShell'
+  local LrHttp = import 'LrHttp'
+  local LrDialogs = import 'LrDialogs'
+  local okS, stats = W.run('stats')
+  local log = LrFileUtils.readFile(LrPathUtils.child(W.app, 'log.txt')) or '(brak dziennika)'
+  if #log > 60000 then log = log:sub(-60000) end
+  local desk = LrPathUtils.getStandardFilePath('desktop')
+  local file = LrPathUtils.child(desk, 'Lenslie Styl – dziennik.txt')
+  local f = io.open(file, 'w')
+  if not f then LrDialogs.message('Lenslie Styl', 'Nie mogę zapisać pliku na Biurku.', 'critical') return end
+  f:write('Lenslie Styl ', W.version(), '\n', 'Lightroom ', tostring(LrApplication.versionString and LrApplication.versionString() or ''), '\n',
+    'System: ', (WIN_ENV and 'Windows' or 'macOS'), '\n', 'Program: ', ((stats or ''):gsub('%s+$', '')), '\n\n', log)
+  f:close()
+  LrShell.revealInShell(file)
+  LrHttp.openUrlInBrowser('mailto:mediawojtczak@gmail.com?subject=' .. 'Lenslie%20Styl%20-%20problem' ..
+    '&body=' .. 'Opisz%20kr%C3%B3tko%2C%20co%20si%C4%99%20sta%C5%82o%2C%20i%20do%C5%82%C4%85cz%20plik%20%E2%80%9ELenslie%20Styl%20%E2%80%93%20dziennik.txt%E2%80%9D%20z%20Biurka.')
+  LrDialogs.message('Lenslie Styl', 'Plik „Lenslie Styl – dziennik.txt” jest na Biurku (bez zdjęć, tylko zapis działania programu).\n\nOtworzył się e-mail do pomocy – dołącz ten plik i wyślij.', 'info')
 end
 
 -- ładne podsumowanie (tekst z programu podzielony na linie)

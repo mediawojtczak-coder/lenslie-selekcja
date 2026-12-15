@@ -7,7 +7,10 @@ local LrPrefs = import 'LrPrefs'
 LrTasks.startAsyncTask(function()
   LrTasks.sleep(20)
   local prefs = LrPrefs.prefsForPlugin()
-  if _PLUGIN.enabled and not prefs.exportOn and os.time() >= (prefs.exportHelpAt or 0) then
+  local Kr = require 'Kreator'
+  if _PLUGIN.enabled and Kr.needed() and os.time() - (prefs.kreatorAt or 0) > 3 * 24 * 3600 then
+    Kr.run()            -- nowy użytkownik: najpierw pierwsza nauka
+  elseif _PLUGIN.enabled and not prefs.exportOn and os.time() >= (prefs.exportHelpAt or 0) then
     require('Eksport').show()
   end
 end)

@@ -7,11 +7,17 @@ INSTALACJA (raz, bez Terminala)
    widać to na pasku aktywności w lewym górnym rogu Lightrooma).
    Folderu „Lenslie Styl” nie przenoś później (a jeśli przeniesiesz – dodaj wtyczkę jeszcze raz).
 
+PIERWSZA NAUKA (nowy użytkownik)
+• Przy pierwszym uruchomieniu wtyczka pokaże listę Twoich sesji z katalogu (najnowsze na górze).
+  Zaznacz 2–3 wesela obrobione tak, jak lubisz → „Ucz się”. Program uczy się w tle
+  i na koniec uczciwie powie, ile zdjęć trafiłby na weselu, którego nie widział.
+• Później: Biblioteka → Dodatki modułów zewnętrznych → „Naucz się z gotowych wesel…”.
+
 GDZIE JEST WTYCZKA W LIGHTROOMIE
 • Menu Biblioteka → Dodatki modułów zewnętrznych (Plug-in Extras) – wszystkie polecenia.
   To samo jest też w menu Plik → Dodatki modułów zewnętrznych.
 • Menedżer zewnętrznych modułów → Lenslie Styl: stan, ile zdjęć zna program,
-  trafność na kolejnych weselach, przyciski „Sprawdź aktualizację”, „Instrukcja”, „Otwórz folder”.
+  trafność na kolejnych weselach, przyciski „Sprawdź aktualizację”, „Nauka po eksporcie”, „Instrukcja”, „Wyślij dziennik” (gdy coś nie działa), „Otwórz folder”.
 • Pasek aktywności (lewy górny róg): widać, gdy wtyczka pracuje w tle.
 • Panel Metadane (Biblioteka, po prawej) → wybierz zestaw „Lenslie Styl”:
   przy każdym zdjęciu widać „Dopasowane …” / „Nauczone …” i poprawkę (np. +0,35 EV, −220 K).

@@ -18,6 +18,14 @@ LrTasks.startAsyncTask(function()
     local ok, why = W.ready()
     if not ok then LrDialogs.message('Lenslie Styl', why, 'critical') return end
     if W.update() then return end   -- nowa wersja wtyczki pobrana: najpierw restart Lightrooma
+    local Kr = require 'Kreator'
+    if Kr.needed() then
+      if LrDialogs.confirm('Lenslie Styl – najpierw poznajmy Twój styl',
+          'Program jeszcze nie zna Twojego stylu, więc dopasowałby zdjęcia na ślepo.\n\nWskaż 2–3 gotowe wesela – nauczy się na nich w kilka minut.',
+          'Wskaż gotowe wesela', 'Dopasuj mimo to') == 'ok' then
+        Kr.run() return
+      end
+    end
     local catalog = LrApplication.activeCatalog()
     local items = W.raws(catalog:getTargetPhotos())
     if #items == 0 then LrDialogs.message('Lenslie Styl', 'Zaznacz zdjęcia RAW (pliki muszą być na podłączonym dysku).', 'info') return end
@@ -94,7 +102,7 @@ LrTasks.startAsyncTask(function()
         f:picture { value = _PLUGIN:resourceId('logo.png') },
         f:column {
           f:static_text { title = sesja, font = '<system/bold>', width_in_chars = 44 },
-          f:static_text { title = #items .. ' zdjęć RAW · ' .. wiedza, width_in_chars = 52, height_in_lines = 2, font = '<system/small>' },
+          f:static_text { title = W.zdjec(#items) .. ' RAW · ' .. W.czas(#items) .. ' · ' .. wiedza, width_in_chars = 52, height_in_lines = 2, font = '<system/small>' },
         },
       },
       f:group_box {

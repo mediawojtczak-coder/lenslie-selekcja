@@ -52,6 +52,7 @@ return {
           f:push_button { title = 'Sprawdź aktualizację', action = function() LrTasks.startAsyncTask(function() W.update(true) end) end },
           f:push_button { title = 'Nauka po eksporcie', action = function() LrTasks.startAsyncTask(function() require('Eksport').show(true) end) end },
           f:push_button { title = 'Instrukcja', action = function() LrShell.openFilesInApp({ LrPathUtils.child(W.app, 'INSTRUKCJA.txt') }, '/System/Applications/TextEdit.app') end },
+          f:push_button { title = 'Wyślij dziennik', action = function() LrTasks.startAsyncTask(function() W.sendLog() end) end },
           f:push_button { title = 'Otwórz folder programu', action = function() LrShell.revealInShell(LrPathUtils.child(W.app, 'styl.py')) end },
         },
       },
