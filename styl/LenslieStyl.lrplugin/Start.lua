@@ -33,3 +33,9 @@ LrTasks.startAsyncTask(function()
     LrTasks.sleep(2 * 3600)
   end
 end)
+
+-- aktualizacja w tle ok. minuty po starcie Lightrooma (także dla tych, którzy tylko eksportują z nauką)
+LrTasks.startAsyncTask(function()
+  LrTasks.sleep(60)
+  if _PLUGIN and _PLUGIN.enabled then LrTasks.pcall(W.updateQuiet) end
+end)

@@ -91,7 +91,26 @@ end
 
 -- automatyczna aktualizacja z GitHuba (raz na uruchomienie Lightrooma albo na żądanie); true = trzeba zrestartować Lightrooma
 local checked = false
+local restartNeeded, newVer = false, nil
+local function restartMsg(ver, notes)
+  (import 'LrDialogs').message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl updated to version ') .. (ver or ''), (notes or '') .. W.t('\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', '\n\nThe new plug-in version is downloaded. Please restart Lightroom.'), 'info')
+end
+-- cicha aktualizacja w tle po starcie Lightrooma (bez okien, tylko krótki komunikat)
+function W.updateQuiet()
+  if checked or W.win or not LrFileUtils.exists(W.uv) or not LrFileUtils.exists(LrPathUtils.child(W.app, 'styl.py')) then return end
+  checked = true
+  local _, txt = W.run('update')
+  local ver, plug = (txt or ''):match('AKTUALIZACJA|([^|]*)|([01])|')
+  if not ver then return end
+  if plug == '1' then
+    restartNeeded, newVer = true, ver
+    pcall((import 'LrDialogs').showBezel, W.t('Lenslie Styl zaktualizowany do ', 'Lenslie Styl updated to ') .. ver .. W.t(' – uruchom ponownie Lightrooma', ' – please restart Lightroom'), 6)
+  else
+    pcall((import 'LrDialogs').showBezel, W.t('Lenslie Styl zaktualizowany do ', 'Lenslie Styl updated to ') .. ver, 4)
+  end
+end
 function W.update(force)
+  if restartNeeded and not force then restartMsg(newVer, '') return true end   -- wtyczka pobrana w tle: najpierw restart
   if checked and not force then return false end
   checked = true
   local _, txt = W.run('update')

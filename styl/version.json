@@ -1,6 +1,6 @@
 {
- "version": "1.14.0",
- "notes": "Lenslie Styl można teraz mieć bez Lenslie Select – logujesz się samym e-mailem (kod).",
+ "version": "1.14.1",
+ "notes": "Aktualizacje same: wtyczka sprawdza nowe wersje w tle chwilę po uruchomieniu Lightrooma.",
  "files": {
   "styl.py": "197fa5b74844a752d9a6a3c320edf802e50b6fc9a59f08d0f9150bb6d2a55949",
   "INSTRUKCJA.txt": "0dec74458f9796f75b0db52e164d5e2f483d0a43d3aabc2c6325ec6e9325f172",
@@ -8,20 +8,20 @@
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "LenslieStyl.lrplugin/Dopasuj.lua": "fb517fc6315d49b9519ed3600bb105d98f088c15c9e1aa7bc2db0076484c67af",
   "LenslieStyl.lrplugin/Eksport.lua": "8545573c0e204f0457befe8e4c91dfd0347a8d35b625f948e71c2d2316189210",
-  "LenslieStyl.lrplugin/Info.lua": "0c248c2ee1c2e4622fddbc5128c4774976d55829feba42d77bea71db14ea53e7",
+  "LenslieStyl.lrplugin/Info.lua": "fb9130b409d728a71a99cc93a03571336b28443ffe85dfdb15081e4929de9411",
   "LenslieStyl.lrplugin/Informacje.lua": "49a96a297d2778fc43d37fd75abf61874fb0fda08e460824fe41ef9fca4e5341",
   "LenslieStyl.lrplugin/Koniec.lua": "e2682f046659ef55b39d3841b18bf2e980b269d90fa89f7ceb9455317ee2a12b",
   "LenslieStyl.lrplugin/Kreator.lua": "fcb8f44e436dc841d7f5058d8f3e0d863f1bcfd2f3e66739e578429ab290fa08",
   "LenslieStyl.lrplugin/KreatorMenu.lua": "7f2919cccafdd4f67f6b27805b852ccc05bf755c597285cb04891ed5fc20b029",
   "LenslieStyl.lrplugin/Licencja.lua": "0dd824424edac46a26277068e917fd1e02581ad9d5c049260d3773e6786e1049",
   "LenslieStyl.lrplugin/Metadane.lua": "2b3c00978352224014bf8bda6dbb365dc0877065d04af56d51dbf9ef2a67ec4d",
-  "LenslieStyl.lrplugin/Start.lua": "b65cdc2c47392cc75d116328a345f3a92d750ed587bb52794c5b71ba37fec706",
+  "LenslieStyl.lrplugin/Start.lua": "fbb30a3f198e729ed714b0051ec5993852dc78ebda51a56f283dc64a9eb58132",
   "LenslieStyl.lrplugin/Tagset.lua": "fd9a03611af521a7afeaad353d0be21fea1519a22ac668eecab8b66a85da96e8",
   "LenslieStyl.lrplugin/Ucz.lua": "fc2a8ca06566cd4b17d0830fa3f211e1702c903595305aff8c4cd6b56c72ede0",
   "LenslieStyl.lrplugin/UczPoEksporcie.lua": "61617e7e16826442ef9e49b1cb1da039210c3f9e8542b002d60f9e4ae2e9354b",
-  "LenslieStyl.lrplugin/Wspolne.lua": "e8b1d135a50e147a1509403421393e46ce02b292991f3118046b419c6cbcc138",
+  "LenslieStyl.lrplugin/Wspolne.lua": "5ae45d576d6ada0fd905c53b898419b0914d5bf1f34e0d6c63d6539ac820fd95",
   "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
   "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  },
- "notes_en": "Lenslie Styl now works without Lenslie Select – sign in with just your email (code)."
+ "notes_en": "Automatic updates: the plug-in checks for new versions in the background shortly after Lightroom starts."
 }

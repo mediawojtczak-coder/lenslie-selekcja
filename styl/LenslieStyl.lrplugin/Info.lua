@@ -24,5 +24,5 @@ return {
     file = 'UczPoEksporcie.lua',
     id = 'lensliestyl_learn',
   },
-  VERSION = { major = 1, minor = 14, revision = 0 },
+  VERSION = { major = 1, minor = 14, revision = 1 },
 }
