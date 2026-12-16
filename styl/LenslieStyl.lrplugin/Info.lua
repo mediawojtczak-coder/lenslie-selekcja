@@ -20,7 +20,9 @@ return {
     { title = 'Lenslie Styl: Learn from finished weddings…', file = 'KreatorMenu.lua' },
   },
   LrExportFilterProvider = {
-    { title = 'Lenslie Styl: learn on export', file = 'UczPoEksporcie.lua', id = 'lensliestyl_learn' },
+    title = 'Lenslie Styl: learn on export',
+    file = 'UczPoEksporcie.lua',
+    id = 'lensliestyl_learn',
   },
-  VERSION = { major = 1, minor = 12, revision = 0 },
+  VERSION = { major = 1, minor = 12, revision = 1 },
 }

@@ -1,6 +1,6 @@
 {
- "version": "1.12.0",
- "notes": "Konto: Lenslie Styl działa jako dodatek do Lenslie Select (logowanie tym samym kontem, 7 dni za darmo). Na razie tylko Mac.",
+ "version": "1.12.1",
+ "notes": "Poprawka: nauka po eksporcie (Post-Process Actions) działa w Lightroomie. Po aktualizacji uruchom ponownie Lightroom.",
  "files": {
   "styl.py": "fe4b0b5735bd6134e01fd3c09f000c03b5332f6e1c6e201d15a3b4eeb3423311",
   "INSTRUKCJA.txt": "19d2f78b56b75eec3227d3a0b2131ef614b2055479689d8ce3d2eac39cdc2a2e",
@@ -8,7 +8,7 @@
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "LenslieStyl.lrplugin/Dopasuj.lua": "fb517fc6315d49b9519ed3600bb105d98f088c15c9e1aa7bc2db0076484c67af",
   "LenslieStyl.lrplugin/Eksport.lua": "8545573c0e204f0457befe8e4c91dfd0347a8d35b625f948e71c2d2316189210",
-  "LenslieStyl.lrplugin/Info.lua": "9d58f9139b0371398f7759aa60aa92d49b3cdb59d336cc7f7efac93f381dc207",
+  "LenslieStyl.lrplugin/Info.lua": "541ee120d60ff5703e2676dd16aaa56d1721a7803883295aa809e0c4e344d0de",
   "LenslieStyl.lrplugin/Informacje.lua": "49a96a297d2778fc43d37fd75abf61874fb0fda08e460824fe41ef9fca4e5341",
   "LenslieStyl.lrplugin/Koniec.lua": "e2682f046659ef55b39d3841b18bf2e980b269d90fa89f7ceb9455317ee2a12b",
   "LenslieStyl.lrplugin/Kreator.lua": "fcb8f44e436dc841d7f5058d8f3e0d863f1bcfd2f3e66739e578429ab290fa08",
@@ -18,10 +18,10 @@
   "LenslieStyl.lrplugin/Start.lua": "b65cdc2c47392cc75d116328a345f3a92d750ed587bb52794c5b71ba37fec706",
   "LenslieStyl.lrplugin/Tagset.lua": "fd9a03611af521a7afeaad353d0be21fea1519a22ac668eecab8b66a85da96e8",
   "LenslieStyl.lrplugin/Ucz.lua": "fc2a8ca06566cd4b17d0830fa3f211e1702c903595305aff8c4cd6b56c72ede0",
-  "LenslieStyl.lrplugin/UczPoEksporcie.lua": "0297222613915a86dc000c5854b8e60abf4eee484b77706e467185bae82c2776",
+  "LenslieStyl.lrplugin/UczPoEksporcie.lua": "61617e7e16826442ef9e49b1cb1da039210c3f9e8542b002d60f9e4ae2e9354b",
   "LenslieStyl.lrplugin/Wspolne.lua": "e8b1d135a50e147a1509403421393e46ce02b292991f3118046b419c6cbcc138",
   "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
   "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  },
- "notes_en": "Account: Lenslie Styl works as an add-on to Lenslie Select (same account, 7 days free). Mac only for now."
+ "notes_en": "Fix: learning on export (Post-Process Actions) now works in Lightroom. Restart Lightroom after updating."
 }
