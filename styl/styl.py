@@ -438,6 +438,7 @@ def predict(lst, out):
         for p, v in res.items():
             f.write(p + "\t" + "\t".join(f"{v[k]:.4f}" for k in KEYS) + "\n")
     log("przewidywanie:", len(paths), "zdjęć, gotowe", len(res))
+    wyslij_statystyki(matched=len(res))
 
 def learn(tsv):
     """Wiersz: ścieżka \t sesja \t Exposure2012 \t Temperature \t Tint"""
@@ -481,6 +482,7 @@ def learn(tsv):
     log("nauka – nowe zdjęcia:", len(F), "zaktualizowane:", upd)
     train()
     raport = measure(tsv)
+    wyslij_statystyki(learned=len(F) + upd)
     print(T(f"Dodano {len(F)} zdjęć, zaktualizowano {upd}. Program zna teraz {len(d['Y'])} zdjęć z {len(set(d['S']))} sesji.",
             f"Added {len(F)} photos, updated {upd}. Lenslie Styl now knows {len(d['Y'])} photos from {len(set(d['S']))} sessions.") + raport)
 
@@ -592,6 +594,37 @@ def licencja():
     else: st = "ok"
     if code == 0 and time.time() - d.get("last_ok", 0) <= OFFLINE_DAYS * 86400 and d.get("styl"): st = "ok"   # bez internetu: 7 dni działa
     print(f"LIC|{st}|{d.get('email', '')}|{d.get('license', '')}")
+
+# ---------- statystyki dla panelu Lenslie (same liczby: bez zdjęć, nazw plików i ustawień) ----------
+def wyslij_statystyki(matched=0, learned=0):
+    try:
+        import urllib.request, re
+        cp = os.path.join(HOME, "licznik.json")
+        c = lic_load(cp) or {}
+        c["matched"] = int(c.get("matched", 0)) + int(matched); c["learned"] = int(c.get("learned", 0)) + int(learned)
+        if matched: c["match_runs"] = int(c.get("match_runs", 0)) + 1
+        with open(cp, "w", encoding="utf-8") as f: json.dump(c, f)
+        if os.environ.get("LS_NO_LICENSE"): return
+        lic = lic_load().get("license") or lic_load(select_lic_file()).get("license")
+        if not lic: return
+        d = load_data(); known, sess = (0, 0) if d is None else (len(d["Y"]), len(set(d["S"])))
+        ver = ""
+        try:
+            m = re.search(r"major = (\d+), minor = (\d+), revision = (\d+)", open(os.path.join(HOME, "LenslieStyl.lrplugin", "Info.lua"), encoding="utf-8").read())
+            if m: ver = ".".join(m.groups())
+        except Exception: pass
+        acc = None
+        try:
+            rows = read_tsv(os.path.join(HOME, "historia.tsv"))
+            if rows: acc = int(float(rows[-1][4]))
+        except Exception: pass
+        body = {"app": "styl", "ver": ver, "os": "win" if sys.platform == "win32" else "mac", "known": known, "sessions": sess,
+                "matched": c["matched"], "learned": c["learned"], "match_runs": c.get("match_runs", 0), "acc": acc, "ai": bool(ai_ok())}
+        req = urllib.request.Request(SERVER + "/api/stats", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json", "User-Agent": "LenslieStyl/" + ver, "x-license": lic})
+        urllib.request.urlopen(req, timeout=4).read()
+    except Exception as e:
+        log("statystyki niewysłane", repr(e))
 
 def login(email):
     code, r = api("/api/login", {"email": email, "lang": LANG})

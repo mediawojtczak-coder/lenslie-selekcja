@@ -1,14 +1,14 @@
 {
- "version": "1.12.1",
- "notes": "Poprawka: nauka po eksporcie (Post-Process Actions) działa w Lightroomie. Po aktualizacji uruchom ponownie Lightroom.",
+ "version": "1.13.0",
+ "notes": "Statystyki dla panelu Lenslie: wtyczka wysyła same liczby (ile zdjęć dopasowała i ilu się nauczyła) – bez zdjęć i nazw plików.",
  "files": {
-  "styl.py": "fe4b0b5735bd6134e01fd3c09f000c03b5332f6e1c6e201d15a3b4eeb3423311",
+  "styl.py": "4a41baa0689898a8d4183917fcf3fc5b9ef93c0a20cf81ac6b8734fba3c3c717",
   "INSTRUKCJA.txt": "19d2f78b56b75eec3227d3a0b2131ef614b2055479689d8ce3d2eac39cdc2a2e",
   "INSTRUCTIONS.txt": "db108072ac58b764beb0819854335831a5793fab6f03aa1c1285bdcf65b78737",
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "LenslieStyl.lrplugin/Dopasuj.lua": "fb517fc6315d49b9519ed3600bb105d98f088c15c9e1aa7bc2db0076484c67af",
   "LenslieStyl.lrplugin/Eksport.lua": "8545573c0e204f0457befe8e4c91dfd0347a8d35b625f948e71c2d2316189210",
-  "LenslieStyl.lrplugin/Info.lua": "541ee120d60ff5703e2676dd16aaa56d1721a7803883295aa809e0c4e344d0de",
+  "LenslieStyl.lrplugin/Info.lua": "fb6253608174a3827fdec90c351950e76b8114d558bc39a459b5668be1125acb",
   "LenslieStyl.lrplugin/Informacje.lua": "49a96a297d2778fc43d37fd75abf61874fb0fda08e460824fe41ef9fca4e5341",
   "LenslieStyl.lrplugin/Koniec.lua": "e2682f046659ef55b39d3841b18bf2e980b269d90fa89f7ceb9455317ee2a12b",
   "LenslieStyl.lrplugin/Kreator.lua": "fcb8f44e436dc841d7f5058d8f3e0d863f1bcfd2f3e66739e578429ab290fa08",
@@ -23,5 +23,5 @@
   "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
   "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  },
- "notes_en": "Fix: learning on export (Post-Process Actions) now works in Lightroom. Restart Lightroom after updating."
+ "notes_en": "Statistics for the Lenslie dashboard: the plug-in sends numbers only (how many photos it matched and learned from) – no photos or file names."
 }
