@@ -1,4 +1,4 @@
--- Licencja: Lenslie Styl to dodatek do konta Lenslie Select (30 zł/mies., 7 dni za darmo).
+-- Licencja: Lenslie Styl – osobny abonament (30 zł/mies., 7 dni za darmo) albo w pakiecie z Lenslie Select; konto Lenslie (e-mail + kod).
 -- Kto ma zalogowany Lenslie Select na tym komputerze, nie loguje się drugi raz.
 local LrDialogs = import 'LrDialogs'
 local LrView = import 'LrView'
@@ -34,8 +34,8 @@ local function ask(title, label, button)
 end
 
 local function login()
-  local email = ask(W.t('Zaloguj się kontem Lenslie Select', 'Sign in with your Lenslie Select account'),
-    W.t('Lenslie Styl to dodatek do Lenslie Select. Wpisz e-mail, którym logujesz się do Select – wyślemy kod.', 'Lenslie Styl is an add-on to Lenslie Select. Enter the email you use for Select – we\'ll send you a code.'),
+  local email = ask(W.t('Zaloguj się do Lenslie Styl', 'Sign in to Lenslie Styl'),
+    W.t('Wpisz swój e-mail – wyślemy kod. Masz Lenslie Select? Użyj tego samego adresu.', 'Enter your email – we\'ll send you a code. Have Lenslie Select? Use the same address.'),
     W.t('Wyślij kod', 'Send code'))
   if not email then return false end
   email = email:lower():gsub('%s', '')
@@ -70,9 +70,9 @@ function L.ok(quiet)
     if login() then return L.ok(false) end
     return false
   elseif st == 'brak_stylu' then
-    if LrDialogs.confirm(W.t('Lenslie Styl – dodatek do Select', 'Lenslie Styl – Select add-on'),
-        W.t('Konto ' .. email .. ' ma Lenslie Select, ale jeszcze bez Lenslie Styl.\n\nLenslie Styl: 30 zł miesięcznie, pierwsze 7 dni za darmo. Anulujesz w każdej chwili.',
-            'Account ' .. email .. ' has Lenslie Select, but not Lenslie Styl yet.\n\nLenslie Styl: €7 a month, first 7 days free. Cancel any time.'),
+    if LrDialogs.confirm('Lenslie Styl',
+        W.t('Konto ' .. email .. ' nie ma jeszcze abonamentu Lenslie Styl.\n\nLenslie Styl: 30 zł miesięcznie, pierwsze 7 dni za darmo. Anulujesz w każdej chwili.',
+            'Account ' .. email .. ' doesn\'t have a Lenslie Styl subscription yet.\n\nLenslie Styl: €7 a month, first 7 days free. Cancel any time.'),
         W.t('Wypróbuj 7 dni za darmo', 'Try 7 days free'), W.t('Później', 'Later')) == 'ok' then
       LrHttp.openUrlInBrowser(SITE .. '/api/styl-kup?lang=' .. W.lang() .. '&lic=' .. tok)
       LrDialogs.message('Lenslie Styl', W.t('Po zakupie wróć tutaj i uruchom polecenie jeszcze raz.', 'After checkout, come back and run the command again.'), 'info')

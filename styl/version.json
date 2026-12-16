@@ -1,19 +1,19 @@
 {
- "version": "1.13.0",
- "notes": "Statystyki dla panelu Lenslie: wtyczka wysyła same liczby (ile zdjęć dopasowała i ilu się nauczyła) – bez zdjęć i nazw plików.",
+ "version": "1.14.0",
+ "notes": "Lenslie Styl można teraz mieć bez Lenslie Select – logujesz się samym e-mailem (kod).",
  "files": {
-  "styl.py": "4a41baa0689898a8d4183917fcf3fc5b9ef93c0a20cf81ac6b8734fba3c3c717",
-  "INSTRUKCJA.txt": "19d2f78b56b75eec3227d3a0b2131ef614b2055479689d8ce3d2eac39cdc2a2e",
-  "INSTRUCTIONS.txt": "db108072ac58b764beb0819854335831a5793fab6f03aa1c1285bdcf65b78737",
+  "styl.py": "197fa5b74844a752d9a6a3c320edf802e50b6fc9a59f08d0f9150bb6d2a55949",
+  "INSTRUKCJA.txt": "0dec74458f9796f75b0db52e164d5e2f483d0a43d3aabc2c6325ec6e9325f172",
+  "INSTRUCTIONS.txt": "872d2f43c94f95698b89edb2355877ec25e0663a66f4d40026d1713ccaa2ed07",
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "LenslieStyl.lrplugin/Dopasuj.lua": "fb517fc6315d49b9519ed3600bb105d98f088c15c9e1aa7bc2db0076484c67af",
   "LenslieStyl.lrplugin/Eksport.lua": "8545573c0e204f0457befe8e4c91dfd0347a8d35b625f948e71c2d2316189210",
-  "LenslieStyl.lrplugin/Info.lua": "fb6253608174a3827fdec90c351950e76b8114d558bc39a459b5668be1125acb",
+  "LenslieStyl.lrplugin/Info.lua": "0c248c2ee1c2e4622fddbc5128c4774976d55829feba42d77bea71db14ea53e7",
   "LenslieStyl.lrplugin/Informacje.lua": "49a96a297d2778fc43d37fd75abf61874fb0fda08e460824fe41ef9fca4e5341",
   "LenslieStyl.lrplugin/Koniec.lua": "e2682f046659ef55b39d3841b18bf2e980b269d90fa89f7ceb9455317ee2a12b",
   "LenslieStyl.lrplugin/Kreator.lua": "fcb8f44e436dc841d7f5058d8f3e0d863f1bcfd2f3e66739e578429ab290fa08",
   "LenslieStyl.lrplugin/KreatorMenu.lua": "7f2919cccafdd4f67f6b27805b852ccc05bf755c597285cb04891ed5fc20b029",
-  "LenslieStyl.lrplugin/Licencja.lua": "8869bcd0fbb60e97383c2d525b78f53d33973f299985dc6ab0989a5f9489e2b7",
+  "LenslieStyl.lrplugin/Licencja.lua": "0dd824424edac46a26277068e917fd1e02581ad9d5c049260d3773e6786e1049",
   "LenslieStyl.lrplugin/Metadane.lua": "2b3c00978352224014bf8bda6dbb365dc0877065d04af56d51dbf9ef2a67ec4d",
   "LenslieStyl.lrplugin/Start.lua": "b65cdc2c47392cc75d116328a345f3a92d750ed587bb52794c5b71ba37fec706",
   "LenslieStyl.lrplugin/Tagset.lua": "fd9a03611af521a7afeaad353d0be21fea1519a22ac668eecab8b66a85da96e8",
@@ -23,5 +23,5 @@
   "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
   "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  },
- "notes_en": "Statistics for the Lenslie dashboard: the plug-in sends numbers only (how many photos it matched and learned from) – no photos or file names."
+ "notes_en": "Lenslie Styl now works without Lenslie Select – sign in with just your email (code)."
 }

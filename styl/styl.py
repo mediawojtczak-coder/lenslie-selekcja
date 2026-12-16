@@ -574,7 +574,7 @@ def lic_save(d):
     os.replace(tmp, LIC)
 
 def licencja():
-    """LIC|stan|email|token – stan: ok | brak_stylu | brak_select | login | offline"""
+    """LIC|stan|email|token – stan: ok | brak_stylu | login | offline"""
     if os.environ.get("LS_NO_LICENSE"): print("LIC|ok||"); return
     d = lic_load()
     if not d.get("license"):   # zalogowany Lenslie Select na tym komputerze → bez drugiego logowania
@@ -584,11 +584,11 @@ def licencja():
     code, r = api("/api/status", {"license": d["license"]})
     if code == 200 and r:
         d.update(status=r.get("status"), styl=bool(r.get("styl")), email=r.get("email", d.get("email", "")), checked=time.time())
-        if d["status"] in ("active", "past_due") and d["styl"]: d["last_ok"] = time.time()
+        if d["styl"]: d["last_ok"] = time.time()   # sam abonament Styl wystarczy (Select nie jest wymagany)
         lic_save(d)
     elif code == 401:
         d = {}; lic_save(d); print("LIC|login||"); return
-    if d.get("status") not in ("active", "past_due"): st = "brak_select" if d.get("status") else "offline"
+    if d.get("status") is None and d.get("styl") is None: st = "offline"
     elif not d.get("styl"): st = "brak_stylu"
     elif time.time() - d.get("last_ok", 0) > OFFLINE_DAYS * 86400: st = "offline"
     else: st = "ok"
@@ -627,7 +627,7 @@ def wyslij_statystyki(matched=0, learned=0):
         log("statystyki niewysłane", repr(e))
 
 def login(email):
-    code, r = api("/api/login", {"email": email, "lang": LANG})
+    code, r = api("/api/login", {"email": email, "lang": LANG, "app": "styl"})
     if code == 200 and r and r.get("ticket"):
         d = lic_load(); d["ticket"] = r["ticket"]; d["email"] = email; lic_save(d); print("LOGIN|kod"); return
     print("LOGIN|" + ((r or {}).get("error") or ("offline" if code == 0 else "blad")))

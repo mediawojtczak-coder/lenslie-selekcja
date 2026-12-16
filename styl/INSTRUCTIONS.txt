@@ -8,9 +8,9 @@ INSTALL (once, no Terminal)
    Don't move the “Lenslie Styl” folder later (if you do, add the plug-in again).
 
 ACCOUNT
-• Lenslie Styl is an add-on to Lenslie Select: €7 a month, first 7 days free.
+• Lenslie Styl: €7 a month, first 7 days free (on its own or bundled with Lenslie Select).
 • If Lenslie Select is signed in on this Mac, Styl signs in by itself.
-  Otherwise enter your Select email – you'll get a code.
+  Otherwise enter your email – you'll get a code.
 • Account status and the “Account” button: File → Plug-in Manager → Lenslie Styl.
 
 FIRST LEARNING

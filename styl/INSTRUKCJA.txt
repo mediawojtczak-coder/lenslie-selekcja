@@ -9,9 +9,9 @@ INSTALACJA (raz, bez Terminala)
    Folderu „Lenslie Styl” nie przenoś później (a jeśli przeniesiesz – dodaj wtyczkę jeszcze raz).
 
 KONTO
-• Lenslie Styl to dodatek do Lenslie Select: 30 zł miesięcznie, pierwsze 7 dni za darmo.
+• Lenslie Styl: 30 zł miesięcznie, pierwsze 7 dni za darmo (osobno albo w pakiecie z Lenslie Select).
 • Jeśli masz zalogowany Lenslie Select na tym Macu, Styl zaloguje się sam.
-  W przeciwnym razie wpisz e-mail konta Select – przyjdzie kod.
+  W przeciwnym razie wpisz swój e-mail – przyjdzie kod.
 • Stan konta i przycisk „Konto”: File → Plug-in Manager → Lenslie Styl.
 
 PIERWSZA NAUKA
