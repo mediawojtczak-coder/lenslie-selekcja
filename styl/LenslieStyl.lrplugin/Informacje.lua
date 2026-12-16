@@ -32,7 +32,7 @@ return {
       if uv then
         local st, email = require('Licencja').state()
         local opis = { ok = W.t('✓ aktywny', '✓ active'), brak_stylu = W.t('bez Lenslie Styl – kliknij „Konto”', 'no Lenslie Styl – click “Account”'),
-          brak_select = W.t('Lenslie Select nieaktywny', 'Lenslie Select not active'), login = W.t('niezalogowany – kliknij „Konto”', 'signed out – click “Account”'),
+          brak_select = W.t('Lenslie Select nieaktywny', 'Lenslie Select not active'), login = W.t('niezalogowany – kliknij „Konto”', 'signed out – click “Account”'), wylogowany = W.t('wylogowany (konto użyte na innym komputerze)', 'signed out (account used on another computer)'),
           offline = W.t('brak połączenia', 'offline') }
         props.konto = (email ~= '' and (email .. ' · ') or '') .. (opis[st] or st)
       end

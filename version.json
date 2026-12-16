@@ -1,9 +1,9 @@
 {
- "version": "0.33",
+ "version": "0.34",
  "files": {
-  "selekcja.py": "eb23efb11a1c06c68977d226e7733e8f51b7b5cafca2446d471fc20d34b1cf13",
-  "selekcja.html": "559f41b2e79535a7a94bc4b985890ab236ba07cd6c47de0d267535184bfaf64a"
+  "selekcja.py": "d283d78a7191150c286a0e06d87cd57eedc991f4b4bdb43748cef179fb25d4e9",
+  "selekcja.html": "4da5f3cffbd94ade0de9a97bc4822ae824ec3f188e04b041bdc6f2fc2c966f4f"
  },
- "notes": "AI rozumie teraz treść zdjęć: uśmiech, emocje, ważne momenty, parę młodą, kompozycję, zamknięte oczy, zasłonięty widok i przypadkowe ujęcia. Model (89 MB) pobiera się raz w tle i działa na Twoim komputerze – zdjęcia nigdzie nie wychodzą.",
- "notes_en": "The AI now understands photo content: smiles, emotions, key moments, the couple, composition, closed eyes, blocked views and accidental shots. The model (89 MB) downloads once in the background and runs on your computer – photos never leave it."
+ "notes": "Jedno konto działa najwyżej na 2 komputerach. Przy logowaniu na trzecim najdawniej używany komputer zostaje wylogowany.",
+ "notes_en": "One account works on up to 2 computers. Signing in on a third signs out the least recently used one."
 }

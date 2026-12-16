@@ -573,6 +573,26 @@ def lic_save(d):
     with open(tmp, "w", encoding="utf-8") as f: json.dump(d, f)
     os.replace(tmp, LIC)
 
+def device_id():
+    """Identyfikator tego komputera (skrót numeru sprzętu – sam numer nie wychodzi z komputera). Ten sam w Select i Styl."""
+    import hashlib, subprocess, re, uuid
+    raw = ""
+    try:
+        if sys.platform == "darwin":
+            out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r'"IOPlatformUUID" = "([^"]+)"', out); raw = m.group(1) if m else ""
+        elif sys.platform == "win32":
+            out = subprocess.run(["reg", "query", r"HKLM\SOFTWARE\Microsoft\Cryptography", "/v", "MachineGuid"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r"MachineGuid\s+REG_SZ\s+(\S+)", out); raw = m.group(1) if m else ""
+    except Exception: raw = ""
+    if not raw: raw = str(uuid.getnode())
+    return hashlib.sha256(("lenslie-device:" + raw).encode()).hexdigest()[:32]
+
+def device_name():
+    import platform
+    n = (platform.node() or "").replace(".local", "")
+    return n[:60] or ("Mac" if sys.platform == "darwin" else "komputer")
+
 def licencja():
     """LIC|stan|email|token – stan: ok | brak_stylu | login | offline"""
     if os.environ.get("LS_NO_LICENSE"): print("LIC|ok||"); return
@@ -581,13 +601,14 @@ def licencja():
         s = lic_load(select_lic_file())
         if s.get("license"): d = {"license": s["license"], "email": s.get("email", "")}
     if not d.get("license"): print("LIC|login||"); return
-    code, r = api("/api/status", {"license": d["license"]})
+    code, r = api("/api/status", {"license": d["license"], "device": device_id(), "name": device_name(), "app": "styl"})
     if code == 200 and r:
+        if r.get("license"): d["license"] = r["license"]   # licencja przypisana do tego komputera
         d.update(status=r.get("status"), styl=bool(r.get("styl")), email=r.get("email", d.get("email", "")), checked=time.time())
         if d["styl"]: d["last_ok"] = time.time()   # sam abonament Styl wystarczy (Select nie jest wymagany)
         lic_save(d)
-    elif code == 401:
-        d = {}; lic_save(d); print("LIC|login||"); return
+    elif code == 401:   # nieważna licencja albo konto zalogowane na innym komputerze (limit komputerów)
+        d = {"kicked": time.time()} if (r or {}).get("error") == "device" else {}; lic_save(d); print("LIC|" + ("wylogowany" if d else "login") + "||"); return
     if d.get("status") is None and d.get("styl") is None: st = "offline"
     elif not d.get("styl"): st = "brak_stylu"
     elif time.time() - d.get("last_ok", 0) > OFFLINE_DAYS * 86400: st = "offline"
@@ -634,7 +655,7 @@ def login(email):
 
 def kod(code_):
     d = lic_load()
-    code, r = api("/api/verify", {"ticket": d.get("ticket", ""), "code": code_})
+    code, r = api("/api/verify", {"ticket": d.get("ticket", ""), "code": code_, "device": device_id(), "name": device_name(), "app": "styl", "lang": LANG})
     if code == 200 and r and r.get("license"):
         lic_save({"license": r["license"], "email": r.get("email", ""), "status": r.get("status"), "styl": bool(r.get("styl")),
                   "last_ok": time.time() if r.get("styl") else 0, "checked": time.time()})

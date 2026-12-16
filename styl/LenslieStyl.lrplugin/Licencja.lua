@@ -66,6 +66,10 @@ function L.ok(quiet)
   local st, email, tok = L.state()
   if st == 'ok' then return true end
   if quiet then return false end
+  if st == 'wylogowany' then
+    LrDialogs.message('Lenslie Styl', W.t('Twoje konto zalogowano na innym komputerze, więc tu zostałeś wylogowany. Jedno konto działa najwyżej na 2 komputerach – zaloguj się ponownie.', 'Your account was signed in on another computer, so you were signed out here. One account works on up to 2 computers – please sign in again.'), 'info')
+    st = 'login'
+  end
   if st == 'login' then
     if login() then return L.ok(false) end
     return false

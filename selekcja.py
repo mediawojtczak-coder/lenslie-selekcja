@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageOps
 
-VERSION = "0.33"
+VERSION = "0.34"
 REPO_RAW = os.environ.get("LS_REPO", "https://raw.githubusercontent.com/mediawojtczak-coder/lenslie-selekcja/main/")
 UPDATE_FILES = ("selekcja.py", "selekcja.html")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -126,15 +126,38 @@ def server(path, payload=None, timeout=10, license=None, get=False):
     except Exception as e:
         log("serwer niedostępny", path, repr(e)); return 0, None
 
+def device_id():
+    """Identyfikator tego komputera (skrót numeru sprzętu – sam numer nie wychodzi z komputera). Ten sam w Select i Styl."""
+    import hashlib, subprocess, re, uuid
+    raw = ""
+    try:
+        if sys.platform == "darwin":
+            out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r'"IOPlatformUUID" = "([^"]+)"', out); raw = m.group(1) if m else ""
+        elif sys.platform == "win32":
+            out = subprocess.run(["reg", "query", r"HKLM\SOFTWARE\Microsoft\Cryptography", "/v", "MachineGuid"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r"MachineGuid\s+REG_SZ\s+(\S+)", out); raw = m.group(1) if m else ""
+    except Exception: raw = ""
+    if not raw: raw = str(uuid.getnode())
+    return hashlib.sha256(("lenslie-device:" + raw).encode()).hexdigest()[:32]
+
+def device_name():
+    import platform
+    n = (platform.node() or "").replace(".local", "")
+    return n[:60] or ("Mac" if sys.platform == "darwin" else "komputer")
+
 def lic_check():
     """Pyta serwer o stan abonamentu i zapisuje wynik. Bez internetu nic nie zmienia."""
     d = lic_load()
     if not d.get("license"): return d
-    code, r = server("/api/status", {"license": d["license"]})
+    code, r = server("/api/status", {"license": d["license"], "device": device_id(), "name": device_name(), "app": "select"})
     if code == 200 and r:
+        if r.get("license"): d["license"] = r["license"]   # licencja przypisana do tego komputera
         d.update(status=r.get("status"), until=r.get("until"), cancel=r.get("cancel"), free=r.get("free"), checked=time.time())
         if r.get("status") in ("active", "past_due"): d["last_ok"] = time.time()
         lic_save(d)
+    elif code == 401 and (r or {}).get("error") == "device":   # konto zalogowane na innym komputerze (limit komputerów)
+        d = {"email": d.get("email"), "kicked": time.time()}; lic_save(d)
     elif code == 401:
         d.update(status="none", checked=time.time()); lic_save(d)
     return d
@@ -143,7 +166,7 @@ def lic_state():
     """ok | past_due | login (brak konta) | blocked (abonament nieopłacony) | offline (za długo bez internetu)"""
     if os.environ.get("LS_NO_LICENSE"): return {"state": "ok"}
     d = lic_load()
-    if not d.get("license"): return {"state": "login"}
+    if not d.get("license"): return {"state": "login", "kicked": bool(d.get("kicked")), "email": d.get("email")}
     base = {"email": d.get("email"), "until": d.get("until"), "cancel": d.get("cancel"), "free": d.get("free")}
     if d.get("status") == "none": return dict(base, state="blocked")
     if time.time() - d.get("last_ok", 0) > OFFLINE_DAYS * 86400: return dict(base, state="offline")
@@ -1434,7 +1457,7 @@ class H(BaseHTTPRequestHandler):
             if r and r.get("ticket"): LOGIN["ticket"] = r["ticket"]; LOGIN["email"] = b.get("email", "").strip().lower(); return self.send(200, {"ok": True})
             return self.send(200, {"error": (r or {}).get("error", "server")})
         if u.path == "/api/lic/verify":
-            code, r = server("/api/verify", {"ticket": LOGIN.get("ticket"), "code": b.get("code", "")})
+            code, r = server("/api/verify", {"ticket": LOGIN.get("ticket"), "code": b.get("code", ""), "device": device_id(), "name": device_name(), "app": "select", "lang": lang()})
             if not code: return self.send(200, {"error": "offline"})
             if r and r.get("license"):
                 lic_save({"license": r["license"], "email": r.get("email"), "status": r.get("status"), "until": r.get("until"), "free": r.get("free"), "checked": time.time(), "last_ok": time.time() if r.get("status") in ("active", "past_due") else 0})

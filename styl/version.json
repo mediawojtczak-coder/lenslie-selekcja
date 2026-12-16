@@ -1,19 +1,19 @@
 {
- "version": "1.14.1",
- "notes": "Aktualizacje same: wtyczka sprawdza nowe wersje w tle chwilę po uruchomieniu Lightrooma.",
+ "version": "1.15.0",
+ "notes": "Jedno konto działa najwyżej na 2 komputerach (Select i Styl razem).",
  "files": {
-  "styl.py": "197fa5b74844a752d9a6a3c320edf802e50b6fc9a59f08d0f9150bb6d2a55949",
+  "styl.py": "f83f8a8c553ccc89c01bba0dadca29674c6476c8900b93ce27eaefeeb1134fe2",
   "INSTRUKCJA.txt": "0dec74458f9796f75b0db52e164d5e2f483d0a43d3aabc2c6325ec6e9325f172",
   "INSTRUCTIONS.txt": "872d2f43c94f95698b89edb2355877ec25e0663a66f4d40026d1713ccaa2ed07",
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "LenslieStyl.lrplugin/Dopasuj.lua": "fb517fc6315d49b9519ed3600bb105d98f088c15c9e1aa7bc2db0076484c67af",
   "LenslieStyl.lrplugin/Eksport.lua": "8545573c0e204f0457befe8e4c91dfd0347a8d35b625f948e71c2d2316189210",
-  "LenslieStyl.lrplugin/Info.lua": "fb9130b409d728a71a99cc93a03571336b28443ffe85dfdb15081e4929de9411",
-  "LenslieStyl.lrplugin/Informacje.lua": "49a96a297d2778fc43d37fd75abf61874fb0fda08e460824fe41ef9fca4e5341",
+  "LenslieStyl.lrplugin/Info.lua": "478b5a85f75ecb95d0a7fbbf1df36aa575940f623ea9f001cf2df475f9c63936",
+  "LenslieStyl.lrplugin/Informacje.lua": "8b2f12356516b4b1e3e8382870804fc39e4c0a9df1ed59982eaf49dec0663cca",
   "LenslieStyl.lrplugin/Koniec.lua": "e2682f046659ef55b39d3841b18bf2e980b269d90fa89f7ceb9455317ee2a12b",
   "LenslieStyl.lrplugin/Kreator.lua": "fcb8f44e436dc841d7f5058d8f3e0d863f1bcfd2f3e66739e578429ab290fa08",
   "LenslieStyl.lrplugin/KreatorMenu.lua": "7f2919cccafdd4f67f6b27805b852ccc05bf755c597285cb04891ed5fc20b029",
-  "LenslieStyl.lrplugin/Licencja.lua": "0dd824424edac46a26277068e917fd1e02581ad9d5c049260d3773e6786e1049",
+  "LenslieStyl.lrplugin/Licencja.lua": "52700ee1a98e67ab5af12eed690551c6577119c119f52da7198554fee666264e",
   "LenslieStyl.lrplugin/Metadane.lua": "2b3c00978352224014bf8bda6dbb365dc0877065d04af56d51dbf9ef2a67ec4d",
   "LenslieStyl.lrplugin/Start.lua": "fbb30a3f198e729ed714b0051ec5993852dc78ebda51a56f283dc64a9eb58132",
   "LenslieStyl.lrplugin/Tagset.lua": "fd9a03611af521a7afeaad353d0be21fea1519a22ac668eecab8b66a85da96e8",
@@ -23,5 +23,5 @@
   "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
   "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  },
- "notes_en": "Automatic updates: the plug-in checks for new versions in the background shortly after Lightroom starts."
+ "notes_en": "One account works on up to 2 computers (Select and Styl together)."
 }

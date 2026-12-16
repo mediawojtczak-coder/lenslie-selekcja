@@ -336,7 +336,7 @@ document.addEventListener('keydown',e=>{if($('#m').style.display==='flex'){if(e.
 window.addEventListener('resize',()=>{if(P.length)show();});
 // ---------- licencja ----------
 function licView(st){const b=$('#licb');const e=(LIC&&LIC.email)||'';
- if(st==='login'){b.innerHTML=`<h2>${L('Zaloguj się','Sign in')}</h2><p>${L('Wpisz adres e-mail, którym opłacasz abonament Lenslie Select. Wyślemy Ci jednorazowy kod.','Enter the email address of your Lenslie Select subscription. We will send you a one-time code.')}</p>
+ if(st==='login'){b.innerHTML=`<h2>${L('Zaloguj się','Sign in')}</h2>${LIC&&LIC.kicked?`<p style="color:#e8b9a8">${L('Twoje konto zalogowano na innym komputerze, więc tu zostałeś wylogowany. Jedno konto działa najwyżej na 2 komputerach.','Your account was signed in on another computer, so you were signed out here. One account works on up to 2 computers.')}</p>`:''}<p>${L('Wpisz adres e-mail, którym opłacasz abonament Lenslie Select. Wyślemy Ci jednorazowy kod.','Enter the email address of your Lenslie Select subscription. We will send you a one-time code.')}</p>
   <input type="text" id="lE" placeholder="${L('twoj@email.pl','your@email.com')}" value="${e}"><div id="lC" style="display:none"><div style="color:var(--mu);margin-top:6px">${L('Kod z maila','Code from the email')}</div><input type="text" id="lK" inputmode="numeric" maxlength="6" placeholder="123456"></div>
   <p id="lM" style="min-height:18px"></p><div class="btns"><button id="lBuy">${L('Nie masz abonamentu? Kup','No subscription? Buy')}</button><button class="pri" id="lGo">${L('Wyślij kod','Send code')}</button></div>`;
   let step=1;const go=async()=>{const m=$('#lM');
