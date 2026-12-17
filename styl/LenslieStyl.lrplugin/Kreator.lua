@@ -43,7 +43,7 @@ function K.run()
     local list = folders(catalog)
     scan:done()
     if #list == 0 then
-      LrDialogs.message('Lenslie Styl', W.t('Nie znalazłem w katalogu folderów z co najmniej 80 zdjęciami. Zaimportuj gotową sesję i spróbuj ponownie.', 'No folders with at least 80 photos found in the catalog. Import a finished session and try again.'), 'info')
+      LrDialogs.message('Lenslie Styl', W.t('Nie znalazłem w katalogu folderów z co najmniej 80 zdjęciami. Zaimportuj gotową sesję i spróbuj ponownie.', 'No folders with at least 80 photos were found in your catalog. Import a finished wedding and try again.'), 'info')
       return
     end
     local f = LrView.osFactory()

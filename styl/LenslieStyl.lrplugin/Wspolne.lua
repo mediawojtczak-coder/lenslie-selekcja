@@ -24,7 +24,7 @@ W.tmp = LrPathUtils.child(W.app, 'tmp')
 function W.ensureUv()
   if LrFileUtils.exists(W.uv) then return true end
   local LrProgressScope = import 'LrProgressScope'
-  local p = LrProgressScope { title = W.t('Lenslie Styl – instaluję (jednorazowo)', 'Lenslie Styl – installing (one time)') }
+  local p = LrProgressScope { title = W.t('Lenslie Styl – instaluję (jednorazowo)', 'Lenslie Styl – one-time setup') }
   p:setCaption(W.t('Pobieram składniki programu… (ok. minuty)', 'Downloading components… (about a minute)'))
   LrTasks.pcall(function() p:setIndeterminate() end)
   if W.win then
@@ -45,7 +45,7 @@ function W.ready()
   local mark = LrPathUtils.child(W.tmp, 'gotowe.txt')
   if not LrFileUtils.exists(mark) then   -- pierwszy raz: uv pobiera Pythona i biblioteki (1–3 min) – pokaż postęp
     local LrProgressScope = import 'LrProgressScope'
-    local p = LrProgressScope { title = W.t('Lenslie Styl – przygotowuję program (jednorazowo)', 'Lenslie Styl – setting up (one time)') }
+    local p = LrProgressScope { title = W.t('Lenslie Styl – przygotowuję program (jednorazowo)', 'Lenslie Styl – one-time setup') }
     p:setCaption(W.t('Pobieram składniki, 1–3 min…', 'Downloading components, 1–3 min…'))
     LrTasks.pcall(function() p:setIndeterminate() end)
     local okR, txt = W.run('jezyk')

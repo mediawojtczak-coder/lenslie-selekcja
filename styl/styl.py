@@ -484,7 +484,7 @@ def learn(tsv):
     raport = measure(tsv)
     wyslij_statystyki(learned=len(F) + upd)
     print(T(f"Dodano {len(F)} zdjęć, zaktualizowano {upd}. Program zna teraz {len(d['Y'])} zdjęć z {len(set(d['S']))} sesji.",
-            f"Added {len(F)} photos, updated {upd}. Lenslie Styl now knows {len(d['Y'])} photos from {len(set(d['S']))} weddings.") + raport)
+            f"Added {len(F)} photos, updated {upd}. Lenslie Styl now knows {len(d['Y'])} photos from {len(set(d['S']))} wedding{'' if len(set(d['S'])) == 1 else 's'}.") + raport)
 
 def ocena():
     """Uczciwa trafność: każda sesja sprawdzana modelem nauczonym BEZ niej. Wynik: OCENA|sesje|program%|preset%"""
@@ -713,6 +713,6 @@ if __name__ == "__main__":
         elif c == "update": update()
         else:
             d = load_data(); n, ns = (0, 0) if d is None else (len(d["Y"]), len(set(d["S"])))
-            print(T(f"Program zna {n} zdjęć z {ns} sesji.", f"{n} photos from {ns} weddings.") + (T(" Mózg AI: włączony.", " AI model: on.") if ai_ok() else ""))
+            print(T(f"Program zna {n} zdjęć z {ns} sesji.", f"{n} photos from {ns} wedding{'' if ns == 1 else 's'}.") + (T(" Mózg AI: włączony.", " AI model: on.") if ai_ok() else ""))
     except Exception as e:
         log("BŁĄD", c, repr(e)); print(T("BŁĄD:", "ERROR:"), e); sys.exit(1)

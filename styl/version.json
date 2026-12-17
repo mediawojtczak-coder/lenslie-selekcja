@@ -1,27 +1,27 @@
 {
- "version": "1.15.1",
- "notes": "Poprawione angielskie teksty i nazwy poleceń w menu. Jedno konto działa najwyżej na 2 komputerach (Select i Styl razem).",
+ "version": "1.15.2",
+ "notes": "Poprawki tekstów (logowanie bez Lenslie Select, angielskie komunikaty). Jedno konto działa najwyżej na 2 komputerach (Select i Styl razem).",
  "files": {
-  "styl.py": "552493c903b92d006543fabb91e0fc2c85bbdc6e6b4c00f1ede94e5af7600e62",
+  "styl.py": "4cdd08193985bf015bb303b3ccbd83d672555919c7c11e8a831dc8c56e2914a2",
   "INSTRUKCJA.txt": "281eb3f97ef022562ea78881b39fd152b5510bc85bbb91c632693a7451ca4ac7",
-  "INSTRUCTIONS.txt": "15a702441db14692284ffea5fb185f6802cd9184aba2830aa011c734e8fd895c",
+  "INSTRUCTIONS.txt": "11b802befae6f087161adcc00a2ffc4248540201508e283f747a33321bef8c38",
   "yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
-  "LenslieStyl.lrplugin/Dopasuj.lua": "6c75b07f105becbcb83ab7f4c96c1bd7ddbdb6b23c97f7155ccc8eec4cea5fdc",
+  "LenslieStyl.lrplugin/Dopasuj.lua": "9998574c8d39419680c8728112f0827413fb1cf384891e39a80ef44fede7eb38",
   "LenslieStyl.lrplugin/Eksport.lua": "2e4a61ac6ab54bd11539f78480d9a1a42683cd917f9293728845af6edee308a3",
-  "LenslieStyl.lrplugin/Info.lua": "750073cada1c7bb37c47267fb39ade0f6d67609a76dc4d9680abaf7c44c8de77",
-  "LenslieStyl.lrplugin/Informacje.lua": "c9709c17d801349091e885cc8505c2c0bb5f5b1bdbe5dd9d7814f7f2dbd52692",
+  "LenslieStyl.lrplugin/Info.lua": "659965d727f37b7c91ce1900ddefb37d2546fb6d5931c8ca41f3929e6869cd70",
+  "LenslieStyl.lrplugin/Informacje.lua": "5b8dad08b917438c2e15980e458ffcd3f7d68c198d782d7af71de2867d9af781",
   "LenslieStyl.lrplugin/Koniec.lua": "c59b155655b0059b17d20d1e3a6bca0c4ca61a3f40ed998c2e2a0f801c61392c",
-  "LenslieStyl.lrplugin/Kreator.lua": "b27994104b57aced1a1300839bc45ec58b82f7edf140d20da7549e2e8c4f7740",
+  "LenslieStyl.lrplugin/Kreator.lua": "63edc5830ae0021421c5f43695ff3f4a6a74b01c0a71d3d8dc917bd7fc34c26e",
   "LenslieStyl.lrplugin/KreatorMenu.lua": "7f2919cccafdd4f67f6b27805b852ccc05bf755c597285cb04891ed5fc20b029",
-  "LenslieStyl.lrplugin/Licencja.lua": "a24bc0bf289b164c9a87f58f92eb246c5014d732802b9b552da07ef3ea879e1c",
+  "LenslieStyl.lrplugin/Licencja.lua": "4a7c9c63a1a482153c47f76953ee212eb4d8290e235e72e61cd0289f39849d48",
   "LenslieStyl.lrplugin/Metadane.lua": "2b3c00978352224014bf8bda6dbb365dc0877065d04af56d51dbf9ef2a67ec4d",
   "LenslieStyl.lrplugin/Start.lua": "702a5f135dc3d280d33821b59b12d43872b70b463f866a716c17a065c384b105",
   "LenslieStyl.lrplugin/Tagset.lua": "fd9a03611af521a7afeaad353d0be21fea1519a22ac668eecab8b66a85da96e8",
   "LenslieStyl.lrplugin/Ucz.lua": "fc2a8ca06566cd4b17d0830fa3f211e1702c903595305aff8c4cd6b56c72ede0",
   "LenslieStyl.lrplugin/UczPoEksporcie.lua": "caac1a98dfb6649d20ce48855bbc18742e50c3f6c3dba5b541e0073f65ccc978",
-  "LenslieStyl.lrplugin/Wspolne.lua": "37bfe77bb997f53102f0340c46763466dc42dfeed4d236c38b16bbcc0bb74633",
+  "LenslieStyl.lrplugin/Wspolne.lua": "8c04a0eca9dc5527952e2f09b5c332d2bb3c2fc5dba855d790220431da067786",
   "LenslieStyl.lrplugin/logo.png": "0bf61fd8903a95fdd0d18ab1b301bc9cf721e5959affb2eb088eb03be06c412d",
   "LenslieStyl.lrplugin/logo@2x.png": "4dbde4d3713030feb98c67a94c4e49bd3fcb2c96cd4c10fb873bd1423ab35ed9"
  },
- "notes_en": "Polished English texts and menu names. One account works on up to 2 computers (Select and Styl together)."
+ "notes_en": "Text fixes (sign-in without Lenslie Select, English messages). One account works on up to 2 computers (Select and Styl together)."
 }

@@ -287,7 +287,7 @@ LrTasks.startAsyncTask(function()
       },
     }
     if props.skin ~= '' or props.teeth ~= '' or props.bg ~= '' then
-      rows[#rows + 1] = f2:static_text { title = W.t('Maski AI (skóra, zęby, tło): w Library zaznacz całą sesję (Cmd+A) i wybierz Photo → Develop Settings → Update AI Settings (Option+Cmd+U).', 'AI masks (skin, teeth, background): in Library select the whole session (Cmd+A) and choose Photo → Develop Settings → Update AI Settings (Option+Cmd+U).'), width_in_chars = 64, height_in_lines = 2 }
+      rows[#rows + 1] = f2:static_text { title = W.t('Maski AI (skóra, zęby, tło): w Library zaznacz całą sesję (Cmd+A) i wybierz Photo → Develop Settings → Update AI Settings (Option+Cmd+U).', 'AI masks (skin, teeth, background): in the Library module, select all photos of the wedding (Cmd+A) and choose Photo → Develop Settings → Update AI Settings (Option+Cmd+U).'), width_in_chars = 64, height_in_lines = 2 }
     end
     rows[#rows + 1] = f2:static_text { title = prefs.exportOn and W.t('Po obróbce po prostu wyeksportuj sesję – program nauczy się sam.', 'After editing, just export the wedding – Lenslie Styl will learn on its own.') or W.t('Po obróbce wyeksportuj sesję. Żeby eksport uczył program, ustaw raz naukę w presecie eksportu (File → Plug-in Manager → Lenslie Styl → „Nauka po eksporcie”).', 'After editing, export the wedding. To learn on export, add learning to your export preset once (File → Plug-in Manager → Lenslie Styl → “Learn on export”).'), width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
     local view2 = f2:column {

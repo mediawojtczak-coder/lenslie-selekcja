@@ -15,7 +15,7 @@ ACCOUNT
 • Account status and the “Account” button: File → Plug-in Manager → Lenslie Styl.
 
 FIRST LEARNING
-• On first start the plug-in lists the sessions in your catalog (newest first).
+• On first start the plug-in lists the weddings (folders) in your catalog (newest first).
   Check 2–3 weddings edited the way you like → “Learn”. It learns in the background
   and then honestly tells you how many photos it would get nearly right on a wedding it hasn't seen.
 • Later: Library → Plug-in Extras → “Lenslie Styl: Learn from Finished Weddings…”.
@@ -23,7 +23,7 @@ FIRST LEARNING
 WHERE TO FIND IT
 • Library → Plug-in Extras – all commands (also in File → Plug-in Extras).
 • File → Plug-in Manager → Lenslie Styl: status, how much it knows, hit rate per wedding,
-  language (Polish/English) and buttons “Check for update”, “Learn on export”,
+  language (Polish/English) and the buttons “Check for update”, “Learn on export”,
   “Guide”, “Send log” (if something goes wrong), “Open program folder”.
 • Activity bar (top left): shows when the plug-in works in the background.
 • Metadata panel (Library, right) → choose the “Lenslie Styl” metadata set: per photo “Matched …” / “Learned …”

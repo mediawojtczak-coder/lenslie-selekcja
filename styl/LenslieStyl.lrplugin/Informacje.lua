@@ -13,7 +13,7 @@ local function history()
     local d, name, n, bez, ok = line:match('^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)')
     if name then rows[#rows + 1] = name .. ' – ' .. ok .. '%' end
   end
-  if #rows == 0 then return W.t('Pojawi się po pierwszej nauczonej sesji.', 'Appears after the first learned session.') end
+  if #rows == 0 then return W.t('Pojawi się po pierwszej nauczonej sesji.', 'Appears after the first wedding it learns from.') end
   local last = {}
   for i = math.max(1, #rows - 4), #rows do last[#last + 1] = rows[i] end
   return table.concat(last, '   ·   ')
@@ -65,7 +65,7 @@ return {
         f:row { f:static_text { title = W.t('Trafność na weselach:', 'Hit rate per wedding:'), alignment = 'right', width = LrView.share 'lab' }, f:static_text { title = bind 'historia', width_in_chars = 50, height_in_lines = 2 } },
         f:row {
           f:static_text { title = W.t('Język:', 'Language:'), alignment = 'right', width = LrView.share 'lab' },
-          f:popup_menu { value = bind 'lang', items = { { title = W.t('jak system', 'system'), value = 'auto' }, { title = 'Polski', value = 'pl' }, { title = 'English', value = 'en' } } },
+          f:popup_menu { value = bind 'lang', items = { { title = W.t('jak system', 'System default'), value = 'auto' }, { title = 'Polski', value = 'pl' }, { title = 'English', value = 'en' } } },
           f:static_text { title = W.t('(okna zmienią się od następnego otwarcia)', '(applies to the next window you open)'), font = '<system/small>' },
         },
         f:row {

@@ -43,8 +43,8 @@ local function login()
   local _, txt = W.run('login ' .. W.q(email))
   local r = (txt or ''):match('LOGIN|(%w+)') or 'blad'
   if r == 'no_sub' then
-    if LrDialogs.confirm('Lenslie Styl', W.t('Ten e-mail nie ma konta Lenslie Select. Styl działa jako dodatek do Select – zacznij od 7 dni za darmo.', 'This email has no Lenslie Select account. Styl is an add-on to Select – start with a 7-day free trial.'),
-        W.t('Otwórz Lenslie Select', 'Open Lenslie Select'), W.t('Zamknij', 'Close')) == 'ok' then LrHttp.openUrlInBrowser(SITE .. W.t('/', '/en')) end
+    if LrDialogs.confirm('Lenslie Styl', W.t('Ten e-mail nie ma jeszcze konta Lenslie. Wypróbuj Lenslie Styl 7 dni za darmo.', 'This email doesn\'t have a Lenslie account yet. Try Lenslie Styl free for 7 days.'),
+        W.t('Wypróbuj 7 dni za darmo', 'Try 7 days free'), W.t('Zamknij', 'Close')) == 'ok' then LrHttp.openUrlInBrowser(SITE .. W.t('/styl', '/en/styl')) end
     return false
   end
   if r ~= 'kod' then LrDialogs.message('Lenslie Styl', W.t('Nie udało się wysłać kodu. Sprawdź internet i spróbuj ponownie.', 'Couldn\'t send the code. Check your internet connection and try again.'), 'critical') return false end
@@ -82,8 +82,8 @@ function L.ok(quiet)
       LrDialogs.message('Lenslie Styl', W.t('Po zakupie wróć tutaj i uruchom polecenie jeszcze raz.', 'After checkout, come back and run the command again.'), 'info')
     end
   elseif st == 'brak_select' then
-    if LrDialogs.confirm('Lenslie Styl', W.t('Abonament Lenslie Select na koncie ' .. email .. ' jest nieaktywny. Styl działa jako dodatek do Select.', 'The Lenslie Select subscription for ' .. email .. ' is not active. Styl works as an add-on to Select.'),
-        W.t('Otwórz Lenslie Select', 'Open Lenslie Select'), W.t('Zamknij', 'Close')) == 'ok' then LrHttp.openUrlInBrowser(SITE .. W.t('/', '/en')) end
+    if LrDialogs.confirm('Lenslie Styl', W.t('Abonament Lenslie Styl na koncie ' .. email .. ' jest nieaktywny.', 'Your Lenslie Styl subscription for ' .. email .. ' is not active.'),
+        W.t('Wypróbuj 7 dni za darmo', 'Try 7 days free'), W.t('Zamknij', 'Close')) == 'ok' then LrHttp.openUrlInBrowser(SITE .. W.t('/styl', '/en/styl')) end
   else
     LrDialogs.message('Lenslie Styl', W.t('Nie mogę sprawdzić licencji – połącz się z internetem i spróbuj ponownie.', 'Can\'t check your subscription – connect to the internet and try again.'), 'warning')
   end
