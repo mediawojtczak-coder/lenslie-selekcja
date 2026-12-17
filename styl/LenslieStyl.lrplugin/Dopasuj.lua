@@ -34,7 +34,7 @@ LrTasks.startAsyncTask(function()
     -- automatyczna nauka na poprzednio dopasowanych sesjach (z Twoimi poprawkami)
     local learned = W.learnPending(catalog, items)
     local _, stats = W.run('stats')
-    if learned > 0 then stats = stats:gsub('%s+$', '') .. W.t(' Uczę się w tle na ', ' Learning in the background from ') .. learned .. W.t(' zdjęciach z poprzedniej sesji.', ' photos of the previous session.') end
+    if learned > 0 then stats = stats:gsub('%s+$', '') .. W.t(' Uczę się w tle na ', ' Learning in the background from the previous wedding (') .. learned .. W.t(' zdjęciach z poprzedniej sesji.', ' photos).') end
     local sesja = W.sessionName(items[1].path)
 
     -- lista Twoich presetów
@@ -124,7 +124,7 @@ LrTasks.startAsyncTask(function()
         },
         f:row { lab '', f:checkbox { title = W.t('Duże zmiany dodaj do kolekcji „do sprawdzenia”', 'Add big changes to the “to review” collection'), value = bind 'flag' } },
       },
-      f:static_text { title = W.t('Skórę, zęby i tło Lightroom wykrywa sam. Wszystko cofniesz przez Edit → Undo.', 'Lightroom finds skin, teeth and background itself. Undo everything with Edit → Undo.'), font = '<system/small>', width_in_chars = 60 },
+      f:static_text { title = W.t('Skórę, zęby i tło Lightroom wykrywa sam. Wszystko cofniesz przez Edit → Undo.', 'Lightroom detects skin, teeth and background automatically. You can undo everything with Edit → Undo.'), font = '<system/small>', width_in_chars = 60 },
     }
     local res = LrDialogs.presentModalDialog { title = 'Lenslie Styl', contents = view, actionVerb = W.t('Dopasuj ', 'Match ') .. W.zdjec(#items), cancelVerb = W.t('Anuluj', 'Cancel') }
     if res ~= 'ok' then return end
@@ -185,7 +185,7 @@ LrTasks.startAsyncTask(function()
       end, { timeout = 300 })
     end
     if not props.exp and not props.wb then progress:done() LrDialogs.message('Lenslie Styl', W.t('Gotowe.', 'Done.'), 'info') return end
-    progress:setCaption(W.t('Analizuję zdjęcia…', 'Analysing photos…'))
+    progress:setCaption(W.t('Analizuję zdjęcia…', 'Analyzing photos…'))
 
 
     local n = #items
@@ -197,7 +197,7 @@ LrTasks.startAsyncTask(function()
       fp:close()
       W.run('prep ' .. W.q(LrPathUtils.child(W.tmp, 'partia.tsv')))
       progress:setPortionComplete(math.min(i + 24, n), n)
-      progress:setCaption(W.t('Analizuję zdjęcia: ', 'Analysing photos: ') .. math.min(i + 24, n) .. ' / ' .. n .. ' (' .. math.floor(100 * math.min(i + 24, n) / n) .. '%)')
+      progress:setCaption(W.t('Analizuję zdjęcia: ', 'Analyzing photos: ') .. math.min(i + 24, n) .. ' / ' .. n .. ' (' .. math.floor(100 * math.min(i + 24, n) / n) .. '%)')
     end
     local list = LrPathUtils.child(W.tmp, 'lista.tsv')
     local fl = io.open(list, 'w')
@@ -289,7 +289,7 @@ LrTasks.startAsyncTask(function()
     if props.skin ~= '' or props.teeth ~= '' or props.bg ~= '' then
       rows[#rows + 1] = f2:static_text { title = W.t('Maski AI (skóra, zęby, tło): w Library zaznacz całą sesję (Cmd+A) i wybierz Photo → Develop Settings → Update AI Settings (Option+Cmd+U).', 'AI masks (skin, teeth, background): in Library select the whole session (Cmd+A) and choose Photo → Develop Settings → Update AI Settings (Option+Cmd+U).'), width_in_chars = 64, height_in_lines = 2 }
     end
-    rows[#rows + 1] = f2:static_text { title = prefs.exportOn and W.t('Po obróbce po prostu wyeksportuj sesję – program nauczy się sam.', 'After editing just export the session – Lenslie Styl will learn by itself.') or W.t('Po obróbce wyeksportuj sesję. Żeby eksport uczył program, ustaw raz naukę w presecie eksportu (File → Plug-in Manager → Lenslie Styl → „Nauka po eksporcie”).', 'After editing, export the session. To learn on export, add learning to your export preset once (File → Plug-in Manager → Lenslie Styl → “Learn on export”).'), width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
+    rows[#rows + 1] = f2:static_text { title = prefs.exportOn and W.t('Po obróbce po prostu wyeksportuj sesję – program nauczy się sam.', 'After editing, just export the wedding – Lenslie Styl will learn on its own.') or W.t('Po obróbce wyeksportuj sesję. Żeby eksport uczył program, ustaw raz naukę w presecie eksportu (File → Plug-in Manager → Lenslie Styl → „Nauka po eksporcie”).', 'After editing, export the wedding. To learn on export, add learning to your export preset once (File → Plug-in Manager → Lenslie Styl → “Learn on export”).'), width_in_chars = 64, height_in_lines = 2, font = '<system/small>' }
     local view2 = f2:column {
       spacing = f2:control_spacing(),
       f2:row {

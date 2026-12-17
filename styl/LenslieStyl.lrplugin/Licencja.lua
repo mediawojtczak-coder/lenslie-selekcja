@@ -76,7 +76,7 @@ function L.ok(quiet)
   elseif st == 'brak_stylu' then
     if LrDialogs.confirm('Lenslie Styl',
         W.t('Konto ' .. email .. ' nie ma jeszcze abonamentu Lenslie Styl.\n\nLenslie Styl: 30 zł miesięcznie, pierwsze 7 dni za darmo. Anulujesz w każdej chwili.',
-            'Account ' .. email .. ' doesn\'t have a Lenslie Styl subscription yet.\n\nLenslie Styl: €7 a month, first 7 days free. Cancel any time.'),
+            'The account ' .. email .. ' doesn\'t have a Lenslie Styl subscription yet.\n\nLenslie Styl: €7 a month, first 7 days free. Cancel any time.'),
         W.t('Wypróbuj 7 dni za darmo', 'Try 7 days free'), W.t('Później', 'Later')) == 'ok' then
       LrHttp.openUrlInBrowser(SITE .. '/api/styl-kup?lang=' .. W.lang() .. '&lic=' .. tok)
       LrDialogs.message('Lenslie Styl', W.t('Po zakupie wróć tutaj i uruchom polecenie jeszcze raz.', 'After checkout, come back and run the command again.'), 'info')
@@ -85,7 +85,7 @@ function L.ok(quiet)
     if LrDialogs.confirm('Lenslie Styl', W.t('Abonament Lenslie Select na koncie ' .. email .. ' jest nieaktywny. Styl działa jako dodatek do Select.', 'The Lenslie Select subscription for ' .. email .. ' is not active. Styl works as an add-on to Select.'),
         W.t('Otwórz Lenslie Select', 'Open Lenslie Select'), W.t('Zamknij', 'Close')) == 'ok' then LrHttp.openUrlInBrowser(SITE .. W.t('/', '/en')) end
   else
-    LrDialogs.message('Lenslie Styl', W.t('Nie mogę sprawdzić licencji – połącz się z internetem i spróbuj ponownie.', 'Can\'t check the license – connect to the internet and try again.'), 'warning')
+    LrDialogs.message('Lenslie Styl', W.t('Nie mogę sprawdzić licencji – połącz się z internetem i spróbuj ponownie.', 'Can\'t check your subscription – connect to the internet and try again.'), 'warning')
   end
   return false
 end

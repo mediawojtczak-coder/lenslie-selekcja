@@ -27,7 +27,7 @@ LrTasks.startAsyncTask(function()
       if type(t) == 'number' and (not oldest or t < oldest) then oldest, name = t, label end
     end
     if not prefs.exportOn and oldest and os.time() - oldest > 6 * 3600 and #(prefs.pending or {}) > 0 then
-      pcall(LrDialogs.showBezel, W.t('Lenslie Styl: skończyłeś „', 'Lenslie Styl: finished “') .. name .. W.t('”? Library → Plug-in Extras → „Lenslie Styl: I\'m done editing – learn”', '”? Library → Plug-in Extras → “I\'m done editing – learn”'), 8)
+      pcall(LrDialogs.showBezel, W.t('Lenslie Styl: skończyłeś „', 'Lenslie Styl: done with “') .. name .. W.t('”? Library → Plug-in Extras → „Lenslie Styl: Done Editing – Learn”', '”? Library → Plug-in Extras → “Lenslie Styl: Done Editing – Learn”'), 8)
       shown = shown + 1
     end
     LrTasks.sleep(2 * 3600)

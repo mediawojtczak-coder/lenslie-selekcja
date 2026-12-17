@@ -484,7 +484,7 @@ def learn(tsv):
     raport = measure(tsv)
     wyslij_statystyki(learned=len(F) + upd)
     print(T(f"Dodano {len(F)} zdjęć, zaktualizowano {upd}. Program zna teraz {len(d['Y'])} zdjęć z {len(set(d['S']))} sesji.",
-            f"Added {len(F)} photos, updated {upd}. Lenslie Styl now knows {len(d['Y'])} photos from {len(set(d['S']))} sessions.") + raport)
+            f"Added {len(F)} photos, updated {upd}. Lenslie Styl now knows {len(d['Y'])} photos from {len(set(d['S']))} weddings.") + raport)
 
 def ocena():
     """Uczciwa trafność: każda sesja sprawdzana modelem nauczonym BEZ niej. Wynik: OCENA|sesje|program%|preset%"""
@@ -535,11 +535,11 @@ def measure(tsv):
         f.write(f"{time.strftime('%Y-%m-%d')}\t{nazwa}\t{len(de)}\t{bez:.0f}\t{ok:.0f}\t{de.mean():.2f}\t{dt.mean():.0f}\n")
     out = T(f"\n\nTRAFNOŚĆ NA TEJ SESJI ({len(de)} zdjęć):\n• bez Twoich zmian: {bez:.0f}%\n• prawie trafione (±0,25 EV i ±300 K): {ok:.0f}%\n"
             f"• średnia Twoja poprawka: {de.mean():.2f} EV, {dt.mean():.0f} K",
-            f"\n\nHIT RATE ON THIS SESSION ({len(de)} photos):\n• left unchanged by you: {bez:.0f}%\n• nearly right (±0.25 EV and ±300 K): {ok:.0f}%\n"
+            f"\n\nHIT RATE ON THIS WEDDING ({len(de)} photos):\n• left unchanged by you: {bez:.0f}%\n• nearly right (±0.25 EV and ±300 K): {ok:.0f}%\n"
             f"• your average correction: {de.mean():.2f} EV, {dt.mean():.0f} K")
     hist = read_tsv(HIST)
     if len(hist) > 1:
-        out += T("\n\nPoprzednie sesje (prawie trafione): ", "\n\nPrevious sessions (nearly right): ") + ", ".join(f"{h[1][:18]} {h[4]}%" for h in hist[-6:-1])
+        out += T("\n\nPoprzednie sesje (prawie trafione): ", "\n\nPrevious weddings (nearly right): ") + ", ".join(f"{h[1][:18]} {h[4]}%" for h in hist[-6:-1])
     return out
 
 # ---------- licencja: Lenslie Styl to dodatek do konta Lenslie Select ----------
@@ -713,6 +713,6 @@ if __name__ == "__main__":
         elif c == "update": update()
         else:
             d = load_data(); n, ns = (0, 0) if d is None else (len(d["Y"]), len(set(d["S"])))
-            print(T(f"Program zna {n} zdjęć z {ns} sesji.", f"Knows {n} photos from {ns} sessions.") + (T(" Mózg AI: włączony.", " AI model: on.") if ai_ok() else ""))
+            print(T(f"Program zna {n} zdjęć z {ns} sesji.", f"{n} photos from {ns} weddings.") + (T(" Mózg AI: włączony.", " AI model: on.") if ai_ok() else ""))
     except Exception as e:
         log("BŁĄD", c, repr(e)); print(T("BŁĄD:", "ERROR:"), e); sys.exit(1)

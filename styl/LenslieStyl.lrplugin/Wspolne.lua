@@ -93,7 +93,7 @@ end
 local checked = false
 local restartNeeded, newVer = false, nil
 local function restartMsg(ver, notes)
-  (import 'LrDialogs').message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl updated to version ') .. (ver or ''), (notes or '') .. W.t('\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', '\n\nThe new plug-in version is downloaded. Please restart Lightroom.'), 'info')
+  (import 'LrDialogs').message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl has been updated to version ') .. (ver or ''), (notes or '') .. W.t('\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', '\n\nThe new plug-in version has been downloaded. Please restart Lightroom Classic.'), 'info')
 end
 -- cicha aktualizacja w tle po starcie Lightrooma (bez okien, tylko krótki komunikat)
 function W.updateQuiet()
@@ -104,7 +104,7 @@ function W.updateQuiet()
   if not ver then return end
   if plug == '1' then
     restartNeeded, newVer = true, ver
-    pcall((import 'LrDialogs').showBezel, W.t('Lenslie Styl zaktualizowany do ', 'Lenslie Styl updated to ') .. ver .. W.t(' – uruchom ponownie Lightrooma', ' – please restart Lightroom'), 6)
+    pcall((import 'LrDialogs').showBezel, W.t('Lenslie Styl zaktualizowany do ', 'Lenslie Styl updated to ') .. ver .. W.t(' – uruchom ponownie Lightrooma', ' – please restart Lightroom Classic'), 6)
   else
     pcall((import 'LrDialogs').showBezel, W.t('Lenslie Styl zaktualizowany do ', 'Lenslie Styl updated to ') .. ver, 4)
   end
@@ -121,10 +121,10 @@ function W.update(force)
     return false
   end
   if plug == '1' then
-    LrDialogs.message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl updated to version ') .. ver, notes .. W.t('\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', '\n\nThe new plug-in version is downloaded. Please restart Lightroom.'), 'info')
+    LrDialogs.message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl has been updated to version ') .. ver, notes .. W.t('\n\nNowa wersja wtyczki jest już pobrana. Zamknij i uruchom ponownie Lightrooma.', '\n\nThe new plug-in version has been downloaded. Please restart Lightroom Classic.'), 'info')
     return true
   end
-  LrDialogs.message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl updated to version ') .. ver, notes, 'info')
+  LrDialogs.message(W.t('Lenslie Styl zaktualizowane do wersji ', 'Lenslie Styl has been updated to version ') .. ver, notes, 'info')
   return false
 end
 
@@ -229,12 +229,12 @@ function W.learnPhotos(photos, label, show)
   local n, used = W.writeLearn(photos, file)
   W.writeExif(used)
   if n == 0 then
-    if show then LrDialogs.message('Lenslie Styl', W.t('Brak obrobionych zdjęć RAW do nauki w tym folderze.', 'No edited RAW photos to learn from here.'), 'info') end
+    if show then LrDialogs.message('Lenslie Styl', W.t('Brak obrobionych zdjęć RAW do nauki w tym folderze.', 'No edited RAW photos to learn from in this folder.'), 'info') end
     return
   end
   local p = LrProgressScope { title = W.t('Lenslie Styl – uczy się: ', 'Lenslie Styl – learning: ') .. label }
   local first = not LrFileUtils.exists(LrPathUtils.child(W.app, 'dino.onnx'))
-  p:setCaption(W.t('Uczę się na ', 'Learning from ') .. W.zdjec(n) .. ', ' .. W.czas(n) .. (first and W.t(' (pierwszy raz pobieram też mózg AI, 88 MB)', ' (first time: also downloading the AI model, 88 MB)') or '') .. W.t(' – możesz dalej pracować', ' – keep working'))
+  p:setCaption(W.t('Uczę się na ', 'Learning from ') .. W.zdjec(n) .. ', ' .. W.czas(n) .. (first and W.t(' (pierwszy raz pobieram też mózg AI, 88 MB)', ' (first time: also downloading the AI model, 88 MB)') or '') .. W.t(' – możesz dalej pracować', ' – you can keep working'))
   LrTasks.pcall(function() p:setIndeterminate() end)
   local okRun, txt = W.run('learn ' .. W.q(file))
   p:done()
@@ -248,7 +248,7 @@ function W.learnPhotos(photos, label, show)
   W.mark(LrApplication.activeCatalog(), list)
   W.forgetPending(used)
   local trafne = txt:match('prawie trafione[^:]*:%s*(%d+)%%') or txt:match('nearly right[^:]*:%s*(%d+)%%')
-  LrTasks.pcall(LrDialogs.showBezel, W.t('Lenslie Styl nauczył się: ', 'Lenslie Styl learned: ') .. W.zdjec(n) .. (trafne and (W.t(' · trafione na tej sesji: ', ' · hit rate on this session: ') .. trafne .. '%') or ''), 5)
+  LrTasks.pcall(LrDialogs.showBezel, W.t('Lenslie Styl nauczył się: ', 'Lenslie Styl learned from ') .. W.zdjec(n) .. (trafne and (W.t(' · trafione na tej sesji: ', ' · hit rate on this wedding: ') .. trafne .. '%') or ''), 5)
   if show then W.summary(W.t('Nauka zakończona', 'Learning finished'), label, txt) end
 end
 
@@ -305,7 +305,7 @@ function W.sendLog()
   LrShell.revealInShell(file)
   LrHttp.openUrlInBrowser('mailto:mediawojtczak@gmail.com?subject=' .. 'Lenslie%20Styl%20-%20problem' ..
     '&body=' .. 'Opisz%20kr%C3%B3tko%2C%20co%20si%C4%99%20sta%C5%82o%2C%20i%20do%C5%82%C4%85cz%20plik%20%E2%80%9ELenslie%20Styl%20%E2%80%93%20dziennik.txt%E2%80%9D%20z%20Biurka.')
-  LrDialogs.message('Lenslie Styl', W.t('Plik „Lenslie Styl – dziennik.txt” jest na Biurku (bez zdjęć, tylko zapis działania programu).\n\nOtworzył się e-mail do pomocy – dołącz ten plik i wyślij.', '“Lenslie Styl – log.txt” is on your Desktop (no photos, just a record of what the program did).\n\nAn email to support has opened – attach the file and send.'), 'info')
+  LrDialogs.message('Lenslie Styl', W.t('Plik „Lenslie Styl – dziennik.txt” jest na Biurku (bez zdjęć, tylko zapis działania programu).\n\nOtworzył się e-mail do pomocy – dołącz ten plik i wyślij.', '“Lenslie Styl – log.txt” is on your Desktop (no photos, just a record of what the program did).\n\nAn email to support has opened – attach the file and send it.'), 'info')
 end
 
 -- ładne podsumowanie (tekst z programu podzielony na linie)

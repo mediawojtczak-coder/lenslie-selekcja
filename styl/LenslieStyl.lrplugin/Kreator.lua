@@ -39,7 +39,7 @@ function K.run()
     if not ok then LrDialogs.message('Lenslie Styl', why, 'critical') return end
     if not require('Licencja').ok() then return end
     local catalog = LrApplication.activeCatalog()
-    local scan = LrProgressScope { title = W.t('Lenslie Styl – szukam sesji w katalogu', 'Lenslie Styl – finding sessions in your catalog'), functionContext = context }
+    local scan = LrProgressScope { title = W.t('Lenslie Styl – szukam sesji w katalogu', 'Lenslie Styl – finding weddings in your catalog'), functionContext = context }
     local list = folders(catalog)
     scan:done()
     if #list == 0 then
@@ -67,7 +67,7 @@ function K.run()
         f:picture { value = _PLUGIN:resourceId('logo.png') },
         f:column {
           f:static_text { title = W.t('Naucz program swojego stylu', 'Teach Lenslie Styl your style'), font = '<system/bold>' },
-          f:static_text { title = W.t('Zaznacz 2–3 wesela, które masz już obrobione tak, jak lubisz. Najlepiej najnowsze.', 'Tick 2–3 weddings you\'ve already edited the way you like. Recent ones work best.'), width_in_chars = 62 },
+          f:static_text { title = W.t('Zaznacz 2–3 wesela, które masz już obrobione tak, jak lubisz. Najlepiej najnowsze.', 'Check 2–3 weddings you\'ve already edited the way you like. Recent ones work best.'), width_in_chars = 62 },
         },
       },
       f:scrolled_view { width = 560, height = 300, horizontal_scroller = false, f:column(rows) },
@@ -96,11 +96,11 @@ function K.run()
     local _, stats = W.run('stats')
     local msg = (stats or ''):gsub('%s+$', '') .. '\n\n'
     if sesje and tonumber(sesje) >= 2 and tonumber(prog) > 0 then
-      msg = msg .. W.t('Sprawdziłem się uczciwie: na weselu, którego nie widziałem, prawie bez poprawek trafiłbym ', 'Honest check: on a wedding it hadn\'t seen, it would get this share of photos nearly right: ') .. prog .. W.t('% zdjęć (sam preset: ', '% (preset alone: ') .. preset .. '%).\n\n'
+      msg = msg .. W.t('Sprawdziłem się uczciwie: na weselu, którego nie widziałem, prawie bez poprawek trafiłbym ', 'Honest check: on a wedding it hadn\'t seen, it would have gotten ') .. prog .. W.t('% zdjęć (sam preset: ', '% of photos nearly right (preset alone: ') .. preset .. '%).\n\n'
     else
       msg = msg .. W.t('Dodaj jeszcze jedno wesele – wtedy pokażę, ile trafiam.\n\n', 'Add one more wedding and it will show you its hit rate.\n\n')
     end
-    msg = msg .. W.t('Teraz: zaznacz zdjęcia nowej sesji → Library → Plug-in Extras → „Lenslie Styl: Match selected photos…”. Z każdym wyeksportowanym weselem program będzie trafiał lepiej.', 'Next: select a new session → Library → Plug-in Extras → “Lenslie Styl: Match selected photos…”. Every exported wedding makes it better.')
+    msg = msg .. W.t('Teraz: zaznacz zdjęcia nowej sesji → Library → Plug-in Extras → „Lenslie Styl: Match Selected Photos…”. Z każdym wyeksportowanym weselem program będzie trafiał lepiej.', 'Next: select the photos of a new wedding, then choose Library → Plug-in Extras → “Lenslie Styl: Match Selected Photos…”. Every exported wedding makes it better.')
     LrDialogs.message(W.t('Lenslie Styl – nauczony', 'Lenslie Styl – trained'), msg, 'info')
   end)
 end

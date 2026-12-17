@@ -16,7 +16,7 @@ function P.sectionForFilterInDialog(f, propertyTable)
     f:row {
       f:static_text {
         title = T('Po eksporcie Lenslie Styl uczy się (w tle) na ustawieniach eksportowanych zdjęć.',
-          'After export, Lenslie Styl learns (in the background) from the settings of the exported photos.'),
+          'After export, Lenslie Styl learns in the background from your edits of the exported photos.'),
         fill_horizontal = 1,
       },
     },
